@@ -1,6 +1,7 @@
 package com.rajozost.anticheat.core.sim;
 
 import com.rajozost.anticheat.core.ConnectionEvents;
+import com.rajozost.anticheat.core.util.Stamps;
 import com.rajozost.anticheat.core.version.Protocols;
 
 import java.util.ArrayDeque;
@@ -329,6 +330,14 @@ public final class NetworkSimulation {
          * (x and z stay). Off, it stands still at y 64.
          */
         public boolean knockbackMoves;
+        /**
+         * Above 0 a proxy that ends the client's TCP connection stands this far (ms one way) in front of the server
+         * (TCPShield, HAProxy, BungeeCord): the links are the client's leg up to it, and a packet lost there is sent
+         * again by the proxy, or to it, which takes that leg's round trip and not the whole one.
+         */
+        public double proxyMs;
+        /** With {@link #proxyMs}: the server's kernel tells the way to the proxy, once a second (Linux). */
+        public boolean proxyKnown = true;
         public Cheat cheat = Cheat.NONE;
         public long cheatMs = 100;
         /** BACKTRACK: it holds on for this long after a fight. */
@@ -764,7 +773,7 @@ public final class NetworkSimulation {
 
     /** Server writes at {@code t}: when does it reach the client? */
     private long downArrival(long t) {
-        long arrival = release(downBursts, t) + delay(cfg.down, true, t);
+        long arrival = release(downBursts, t) + proxyMs() + delay(cfg.down, true, t);
         arrival = Math.max(arrival, downLast);
         downLast = arrival;
         return arrival;
@@ -772,7 +781,7 @@ public final class NetworkSimulation {
 
     /** The client writes at {@code t} (after the cheat let it go): when does it reach the server? */
     private long upArrival(long t) {
-        long arrival = release(upBursts, t) + delay(cfg.up, false, t);
+        long arrival = release(upBursts, t) + delay(cfg.up, false, t) + proxyMs();
         if (cfg.socket != null) {
             cfg.socket.clientWrote(arrival, upLosses > 0);
         }
@@ -810,16 +819,29 @@ public final class NetworkSimulation {
         if (link.oneSegment && before != null && before[3] == t) {
             return before[0];
         }
-        return random.nextDouble() < link.loss ? LOST : tcpDelay(link, t);
+        return random.nextDouble() < link.loss ? LOST : tcpDelay(link, link == cfg.down ? t + proxyMs() : t);
     }
 
+    private long proxyMs() {
+        return Math.round(cfg.proxyMs);
+    }
+
+    /** What {@code KernelRto} makes of the socket to the proxy: up to 10 ms more than its round trip. */
+    private void sampleProxy(long t, long nanos) {
+        if (cfg.proxyMs > 0 && cfg.proxyKnown && t % 1_000 == 0) {
+            int upperMs = (int) (2 * cfg.proxyMs / 10) * 10 + 10;
+            sink.socketSample(nanos, nanos, ConnectionEvents.PEER_PROXY, Stamps.NEVER, Long.MAX_VALUE, upperMs * 1_000, 0);
+        }
+    }
+
+    /** A packet leaves for {@code link} (the client's leg) at {@code t}. */
     private long tcpDelay(Link link, long t) {
         long arrival = t + Math.round(link.baseMs + random.nextDouble() * link.jitterMs);
         if (link == cfg.down) {
             downLast = Math.max(downLast, arrival);
             return downLast;
         }
-        upLast = Math.max(upLast, arrival);
+        upLast = Math.max(upLast, arrival + proxyMs());
         return upLast;
     }
 
@@ -828,15 +850,18 @@ public final class NetworkSimulation {
         if (!link.tcp) {
             return;
         }
+        // The server's packets leave the proxy that much after they were written; the client's come that much after it.
+        long left = link == cfg.down ? proxyMs() : 0;
         long backMs = Math.round(back.baseMs + back.jitterMs / 2);
         long rtt = Math.round(link.baseMs + link.jitterMs / 2) + backMs;
+        long ackMs = backMs - (link == cfg.down ? 0 : proxyMs());
         int heard = 0;
         long lastHeard = -1;
         long[] same = null;
         for (Iterator<long[]> it = queue.descendingIterator(); it.hasNext(); ) {
             long[] p = it.next();
             if (p[0] != LOST) {
-                if (p[0] + backMs <= t && !(link.oneSegment && p[3] == lastHeard)) {
+                if (p[0] + ackMs <= t && !(link.oneSegment && p[3] == lastHeard)) {
                     heard++;
                     lastHeard = p[3];
                 }
@@ -848,8 +873,9 @@ public final class NetworkSimulation {
                 continue;
             }
             // Lost again: only the timeout is left (at least 200 ms on Linux).
-            boolean due = p[4] == 0 ? heard >= 3 || !link.duplicatesOnly && heard >= 1 && 4 * (t - p[3]) >= 5 * rtt
-                    || t - p[3] >= Math.max(200L, 2 * rtt)
+            long since = t - p[3] - left;
+            boolean due = p[4] == 0 ? heard >= 3 || !link.duplicatesOnly && heard >= 1 && 4 * since >= 5 * rtt
+                    || since >= Math.max(200L, 2 * rtt)
                     : t - p[4] >= Math.max(200L, 2 * rtt);
             if (due) {
                 p[4] = t;
@@ -1391,6 +1417,7 @@ public final class NetworkSimulation {
                     }
                 }
             }
+            sampleProxy(t, nanos);
             if (cfg.socket != null) {
                 cfg.socket.step(t, release(upBursts, t), sink);
             }
@@ -1446,7 +1473,7 @@ public final class NetworkSimulation {
                     }
                     if (frameHit) {
                         hitAnswerAt = Math.min(hitAnswerAt,
-                                t + cfg.up.baseMs + cfg.down.baseMs + 50.0D * blockRandom.nextDouble());
+                                t + cfg.up.baseMs + cfg.down.baseMs + 2 * cfg.proxyMs + 50.0D * blockRandom.nextDouble());
                     }
                 }
             }
