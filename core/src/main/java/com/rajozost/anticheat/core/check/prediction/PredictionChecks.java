@@ -392,8 +392,11 @@ public final class PredictionChecks implements RuleSource, PlayerContext.TickLis
         if (player.pendingTeleports() > 0) {
             flags |= TickQueue.TELEPORT_PENDING;
         }
-        if (player.newEntities() != lastNewEntities || player.lostTeleports() != lastLostTeleports || renamed) {
+        if (renamed) {
             renamed = false;
+            flags |= Protocols.newerThan18(protocol) ? TickQueue.FORGET | TickQueue.NAMED : TickQueue.FORGET;
+        }
+        if (player.newEntities() != lastNewEntities || player.lostTeleports() != lastLostTeleports) {
             lastNewEntities = player.newEntities();
             lastLostTeleports = player.lostTeleports();
             flags |= TickQueue.FORGET;
@@ -434,9 +437,12 @@ public final class PredictionChecks implements RuleSource, PlayerContext.TickLis
         long acked = player.latency().ackedSequence();
         synchronized (ring.lock) {
             if (ring.written - ring.read == TickQueue.MAX_QUEUED) {
-                // The main thread fell behind: the oldest tick is lost and the prediction starts over there.
+                // The main thread fell behind: the oldest tick is lost, and the prediction starts over at the next one,
+                // which takes over what the lost one was to reset.
+                int lost = ring.flags[(int) (ring.read % TickQueue.MAX_QUEUED)];
                 ring.read++;
-                ring.flags[(int) (ring.read % TickQueue.MAX_QUEUED)] |= TickQueue.UNKNOWN;
+                ring.flags[(int) (ring.read % TickQueue.MAX_QUEUED)] |= TickQueue.UNKNOWN
+                        | lost & (TickQueue.FORGET | TickQueue.NAMED);
             }
             int i = (int) (ring.written % TickQueue.MAX_QUEUED);
             ring.flags[i] = flags;
@@ -886,5 +892,13 @@ public final class PredictionChecks implements RuleSource, PlayerContext.TickLis
         each.accept(killAuraH);
         each.accept(ground.groundA);
         each.accept(ground.groundB);
+    }
+
+    /**
+     * Nothing here: ticks from before the naming may still wait for the main thread, which forgets at the first one
+     * after it ({@link TickQueue#NAMED}).
+     */
+    @Override
+    public void forgetFailures() {
     }
 }

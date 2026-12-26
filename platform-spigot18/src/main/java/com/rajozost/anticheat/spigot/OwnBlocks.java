@@ -11,15 +11,14 @@ import org.bukkit.entity.Player;
  */
 final class OwnBlocks {
 
-    /** The checks of a 1.8 client read them; without it they read {@code BlockSync} and the world. */
-    static final boolean READ = Boolean.getBoolean("cryon.blocks.own");
-    static final boolean ON = READ || BlocksShadow.ON;
     /** Drains with reads after which no tick of then is read again (Phase, Wall and Interact wait for their marks). */
     private static final int KEEP = 10;
     /** Drains without a read: nothing reads them. */
     private static final int IDLE = 40;
 
     final PlayerBlocks blocks = new PlayerBlocks(null);
+    /** The checks read them ({@code client-blocks}); otherwise {@link BlocksShadow} only compares them. */
+    final boolean used;
     private final long[] acked = new long[KEEP];
     private final long[] nanos = new long[KEEP];
     private int drains;
@@ -30,6 +29,10 @@ final class OwnBlocks {
     private final Location here = new Location(null, 0, 0, 0);
     /** Of the world the player is in, in this tick; null where it cannot be copied. */
     private WorldBlocks copy;
+
+    OwnBlocks(boolean used) {
+        this.used = used;
+    }
 
     /** Main thread, before the copies are harvested: what was sent, for them. False if that may not be all. */
     boolean take() {
