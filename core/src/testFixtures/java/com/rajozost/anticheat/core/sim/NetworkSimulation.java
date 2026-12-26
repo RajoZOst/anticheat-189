@@ -781,6 +781,13 @@ public final class NetworkSimulation {
         return arrival;
     }
 
+    /** {@link Config#socket}: when a packet the client's machine writes at {@code t} leaves its line's queue. */
+    private long upOpen(long t) {
+        double queue = (cfg.up.shareDepthMs > 0 ? cfg.up.share(t) : 0.0D)
+                + (cfg.up.driftMs > 0 ? cfg.up.drift(t, random) : 0.0D);
+        return release(upBursts, t) + Math.round(queue);
+    }
+
     private void down(long t, long kind, long id) {
         downQueue.add(new long[]{cfg.down.tcp ? tcpArrival(downQueue, cfg.down, t) : downArrival(t), kind, id, t, 0});
     }
@@ -1350,7 +1357,7 @@ public final class NetworkSimulation {
             while (!downQueue.isEmpty() && downQueue.peek()[0] <= t) {
                 long[] p = downQueue.poll();
                 if (cfg.socket != null) {
-                    cfg.socket.clientReceived(t, p[3], release(upBursts, t));
+                    cfg.socket.clientReceived(t, p[3], upOpen(t));
                 }
                 if (gatesIncoming()) {
                     gateIn(p, t);
@@ -1392,7 +1399,7 @@ public final class NetworkSimulation {
                 }
             }
             if (cfg.socket != null) {
-                cfg.socket.step(t, release(upBursts, t), sink);
+                cfg.socket.step(t, upOpen(t), sink);
             }
             // A frame.
             if (t >= frameAt) {

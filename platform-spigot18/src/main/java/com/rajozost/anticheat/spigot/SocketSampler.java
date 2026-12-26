@@ -3,10 +3,10 @@ package com.rajozost.anticheat.spigot;
 import com.rajozost.anticheat.core.latency.KernelRto;
 import com.rajozost.anticheat.core.util.Stamps;
 
+import java.io.FileInputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.locks.LockSupport;
@@ -70,14 +70,25 @@ final class SocketSampler implements Runnable {
         }
         long rtoMin = KernelRto.DEFAULT_RTO_MIN_NANOS;
         try {
-            rtoMin = KernelRto.rtoMinNanos(new String(Files.readAllBytes(Paths.get(RTO_MIN_FILE)),
-                    StandardCharsets.US_ASCII));
+            rtoMin = KernelRto.rtoMinNanos(readOnce(RTO_MIN_FILE));
         } catch (IOException e) {
             // Before Linux 6.11: the built-in 200 ms.
         }
         log.info("The players' TCP connections are read from " + TcpTable.FILES[0] + " (RTO minus " + rtoMin / MS
                 + " ms)");
         return new SocketSampler(sessions, log, table, loss, rtoMin);
+    }
+
+    /**
+     * A kernel setting. The kernel gives it in one read and nothing to the next one, and {@code Files.readAllBytes} asks
+     * for one byte first: it got the "2" of "200000".
+     */
+    static String readOnce(String file) throws IOException {
+        byte[] text = new byte[64];
+        try (InputStream in = new FileInputStream(file)) {
+            int n = in.read(text);
+            return new String(text, 0, Math.max(0, n), StandardCharsets.US_ASCII);
+        }
     }
 
     void start() {
