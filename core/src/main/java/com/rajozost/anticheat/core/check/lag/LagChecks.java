@@ -26,7 +26,7 @@ import java.util.function.Supplier;
  */
 public final class LagChecks extends CheckFamily implements PlayerContext.TickListener,
         PlayerContext.TransactionListener, PlayerContext.KeepAliveListener, PlayerContext.MotionListener,
-        AttackListener {
+        PlayerContext.SocketListener, AttackListener {
 
     private static final CheckType[] TYPES = {CheckType.BACKTRACK_A, CheckType.FAKELAG_A, CheckType.BLINK_B,
             CheckType.BACKTRACK_C, CheckType.BLINK_D, CheckType.FAKELAG_C, CheckType.BLINK_E, CheckType.BLINK_F,
@@ -107,6 +107,7 @@ public final class LagChecks extends CheckFamily implements PlayerContext.TickLi
         stalls.onTick(player, nanos, floor);
         blinks.onTick(player, nanos, floor);
         overtaken.onTick(nanos);
+        unread.onTick(player, nanos, floor);
         if (line.lastFlying >= 0 && LagLine.judged(floor)) {
             long gap = nanos - line.lastFlying;
             // A client that skips idle ticks shows nothing of a hold over a gap longer than a smooth one (an idle
@@ -132,12 +133,9 @@ public final class LagChecks extends CheckFamily implements PlayerContext.TickLi
         share.addTime(nanos, keep, seconds);
     }
 
-    /**
-     * BlinkG: the server's send queue to this client was empty at {@code nanos} (every byte written was acknowledged by
-     * the client's kernel). Call on the player's network thread. O(1), no allocation.
-     */
-    public void kernelAcked(PlayerContext player, long nanos) {
-        unread.kernelAcked(player, nanos);
+    @Override
+    public void onSocketSample(PlayerContext player, long nanos) {
+        unread.onSample(player, nanos);
     }
 
     /**
@@ -145,7 +143,7 @@ public final class LagChecks extends CheckFamily implements PlayerContext.TickLi
      * the transaction it failed on is still unanswered. Never a flag on its own. O(1), no allocation.
      */
     public boolean heldInbound(PlayerContext player, long nanos) {
-        return unread.holding(player, nanos);
+        return unread.holding(player);
     }
 
     /**

@@ -51,6 +51,9 @@ P/MainTick (main-tråd, én scheduler-opgave pr. tick, i rækkefølge, P/Paralle
 ```
 - `P/ViaInputTap`: Netty-handler lige foran ViaVersions `via-decoder` (kun Via på serveren, 1.21.2+): læser
   `PLAYER_INPUT` (taster), før Via smider den væk → `Session.clientInput`; ser to bytes pr. frame, sender alle videre.
+- `P/WireBytes`: første Netty-handler hos hver spiller: tæller de bytes, socketen får. `P/SocketSampler` (egen tråd) læser
+  kernens TCP-tabel → `ConnectionEvents.socketSample` → `C/latency/SocketAcks` (`player.socket()`): hvilke transaktioner
+  klientens maskine har kvitteret for (BlinkG, PingSpoofC og D).
 - `C/ConnectionEvents`: pakke-kontrakten. `client*` = inbound, `server*` = outbound, `trace*` = kun til traces (`traceChunk` også til `Hangings`).
   Positioner i fixed-point (1/32; moderne servere: `serverEntitySpawn/Delta/Position`). `nanos` = `System.nanoTime()` ved læsning/skrivning. Alt, et check skal bruge,
   skal komme ind her (samme kontrakt optages og afspilles). Nye metoder: `default` + ny record i trace-formatet.
@@ -85,6 +88,7 @@ til listeners. Checks spørger delen direkte (`player.spans().tickGap()`). Dele 
 | Felt | Klasse | Indhold |
 |---|---|---|
 | `latency` | `C/latency/LatencyTracker` | Transaction/KeepAlive-ping, acked sekvens, jitter (`CalmJitter`, `KernelRto`). Vanillas langsomme timer efter et frys: `FreezeDip`. |
+| `socket` | `C/latency/SocketAcks` | Hvad serverens kerne ved om spillerens TCP-forbindelse: hvilke af vores transaktioner klientens maskine har, hvilke ticks spillet kørte uden dem (`TickDue`: hvornår et tick skulle køre efter klientens eget ur), og om noget ventede bag en tabt pakke (`P/SocketSampler`, Linux, ikke bag proxy). |
 | `self` | `C/self/SelfState` | Egen position, rotation, onGround, sprint/sneak. |
 | `gameMode` | `C/self/GameModeTracker` | Spiltilstand med transaction-skift. |
 | `entities`, `mobs` | `C/tracking/EntityTracker` | Klientens syn af spillere/mobs (`TrackedPlayer`: grene; dele: `UpdateQueue`, `EntityInterpolation`, `EntitySize`, `ViewHull`, `FreshView`) pr. transaction. |

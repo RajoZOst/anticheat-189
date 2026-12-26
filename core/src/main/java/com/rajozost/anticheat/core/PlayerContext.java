@@ -5,6 +5,7 @@ import com.rajozost.anticheat.core.combat.AttackListener;
 import com.rajozost.anticheat.core.combat.AttackResult;
 import com.rajozost.anticheat.core.latency.CalmJitter;
 import com.rajozost.anticheat.core.latency.LatencyTracker;
+import com.rajozost.anticheat.core.latency.SocketAcks;
 import com.rajozost.anticheat.core.latency.TickRate;
 import com.rajozost.anticheat.core.movement.BlockShapes;
 import com.rajozost.anticheat.core.movement.ClientTick;
@@ -58,6 +59,7 @@ public final class PlayerContext implements ConnectionEvents, PlayerEvents {
     private final UUID uuid;
     private final String name;
     private final LatencyTracker latency = new LatencyTracker();
+    private final SocketAcks socket = new SocketAcks();
     private final SelfState self = new SelfState();
     private final GameModeTracker gameMode = new GameModeTracker();
     /** The world border as the client has it at each tick (S44), for the prediction world. */
@@ -379,6 +381,7 @@ public final class PlayerContext implements ConnectionEvents, PlayerEvents {
         if (tickRate != null) {
             tickRate.onTick(latency.ackedSequence());
         }
+        socket.onTick(nanos, spans.tickGap() == 0, legacyClient());
         listeners.onClientTick(nanos);
         clicks.nextTick();
         digs.nextTick();
@@ -618,6 +621,7 @@ public final class PlayerContext implements ConnectionEvents, PlayerEvents {
             listeners.onTransactionAnomaly(anomaly, actionId, nanos);
         }
         if (latency.ackedSequence() != ackedBefore) {
+            socket.onAnswer(nanos);
             attacks.held.onAnswer(latency.lastRttNanos(), nanos, !skipsTicks());
             listeners.onTransactionAck(latency.ackedSequence(), latency.lastRttNanos(), nanos);
         }
@@ -679,6 +683,18 @@ public final class PlayerContext implements ConnectionEvents, PlayerEvents {
         } else if (!accepted) {
             answers.askedSent(windowId, actionId, latency.sentSequence(), latency.ackedSequence());
         }
+    }
+
+    @Override
+    public void socketSample(long nanos, long readNanos, int peer, long writtenNanos, long inOrderSince, int rttMicros,
+                             int queuedBytes) {
+        socket.onSample(latency, readNanos, peer, writtenNanos, inOrderSince, rttMicros, queuedBytes);
+        listeners.onSocketSample(nanos);
+    }
+
+    /** What the machine at the other end of the socket has acknowledged. */
+    public SocketAcks socket() {
+        return socket;
     }
 
     /** Own canary transactions written to the client ({@code S32} with accepted = true). */
