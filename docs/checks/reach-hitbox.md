@@ -282,9 +282,15 @@ GPL, no code copied).
 
 ## Server-side hit validation (`mitigation.validate-hits`, default on, 2026-12-04)
 
-**Not active, requires more testing (#247):** `HitHoldBridge.HOLD` is off and no attack has been held on a server so far.
-The numbers below are replays of traces. What stops hits today: `cancel-impossible-hits` (nearest point beyond
-reach), `cancel-hits` (after a confirmed check) and the wall rule in the damage event.
+**Experimental, active from 2026-12-26 (#247).** Before, PacketEvents counted every packet as rewritten and no attack was
+held. `cancel-hits` still takes the hits after a confirmed check; this takes the ones before it, and the rare ones.
+
+- Live (`LiveHumansTest` `pvp`, 46 legit bots, up to 300 ms, jitter, loss, low fps, 60 s): 1,956 hits passed, 0 refused
+  (`HeldHits` checks it on every run). `LiveLagTest` (100-300 ms, 2 % loss): 728 passed, 0 refused.
+- 39 legit traces (10,087 ticks with a hit): the flying packet comes 0.03 ms after the hit (median;
+  90 % 0.65 ms, 99 % 32 ms). 98 % of the hits reach the server in the same server tick as before, the others one later;
+  6 % come later on the worst Wi-Fi.
+- A player whose connection hangs can lose a hit made meanwhile, when the target had long left (BacktrackE).
 
 The server decides every hit itself. A 1.8.9 client sends a tick's attacks (`C02`) before the flying packet that
 carries the tick's rotation, so the ray of an attack is known only when that flying packet arrives. `HitHoldBridge`

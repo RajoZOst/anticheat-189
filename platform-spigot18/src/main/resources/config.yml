@@ -134,10 +134,7 @@ adaptive:
   history-half-life-days: 7
 
 mitigation:
-  # Server-side hit validation. Active now: only its wall rule (the paragraph on walls below). The rest, holding each
-  # attack and refusing those that miss (reach, hitbox, Backtrack), is not active in this version whatever is set
-  # here: it requires more testing. Until then cancel-impossible-hits and cancel-hits below stop such hits.
-  # How it works once active: each attack of a native 1.8.9 client is held until the flying packet that ends its
+  # Server-side hit validation (experimental). Each attack of a 1.8 client is held until the flying packet that ends its
   # client tick (it carries the tick's rotation; normally under 1 ms later), then raytraced against every position the
   # client may have shown the target (transaction-tracked). Only hits whose look ray enters the hitbox within reach
   # reach the server; the rest are dropped, one failed hit is enough (no buffer). Rules and margins: ReachA, ReachB,
@@ -149,7 +146,7 @@ mitigation:
   # Backtrack: a hit that connects only on positions the target had already left longer ago than the attacker's
   # own connection explains (fastest round trip + its calm jitter, 30-1000 ms, + 1.8.9 interpolation) is refused the
   # same way. Rule: BacktrackE. On a floor over 80 ms only once the player's calm jitter is known (10 calm seconds),
-  # with a window of at least half the floor.
+  # with a window of at least half the floor. A player whose connection hangs can lose a hit made meanwhile.
   validate-hits: true
   # Drop an attack before the server processes it when even the nearest point of the target is beyond reach (the
   # same test as ReachB, judged when the attack arrives). No legitimate client can make such a hit, so this only

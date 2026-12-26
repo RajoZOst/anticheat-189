@@ -603,6 +603,9 @@ class LiveHumansTest {
                 problems.addAll(BlockCheckCounts.unjudged(humans, BlockCheckCounts.read(server, humans), seconds,
                         report));
             }
+            if ("pvp".equals(outName)) {
+                problems.addAll(HeldHits.problems(server, humans, report));
+            }
             for (Human x : humans) {
                 if (x.bot.disconnectReason != null) {
                     problems.add(x.name + " lost its connection: " + x.bot.disconnectReason);
