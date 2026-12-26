@@ -533,6 +533,11 @@ final class BukkitPredictionWorld implements PredictionWorld, BlockSync.StartBre
         return own != null ? own.column(x, z, acked, tickNanos) != PlayerBlocks.EMPTY : columnSynced(x, z);
     }
 
+    @Override
+    public boolean columnInFlight(int x, int z) {
+        return own != null && own.column(x, z, acked, tickNanos) == PlayerBlocks.MAYBE;
+    }
+
     /** {@link #columnLoaded} as {@link BlockSync} has it. */
     private boolean columnSynced(int x, int z) {
         long key = (long) (x >> 4) << 32 | ((z >> 4) & 0xFFFFFFFFL);
