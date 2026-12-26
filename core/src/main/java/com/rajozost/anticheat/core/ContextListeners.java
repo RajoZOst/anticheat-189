@@ -11,6 +11,7 @@ import com.rajozost.anticheat.core.PlayerEvents.IdlePacketListener;
 import com.rajozost.anticheat.core.PlayerEvents.InteractListener;
 import com.rajozost.anticheat.core.PlayerEvents.ItemUseListener;
 import com.rajozost.anticheat.core.PlayerEvents.KeepAliveListener;
+import com.rajozost.anticheat.core.PlayerEvents.SocketListener;
 import com.rajozost.anticheat.core.PlayerEvents.BlockClickListener;
 import com.rajozost.anticheat.core.PlayerEvents.LeftClickListener;
 import com.rajozost.anticheat.core.PlayerEvents.MotionListener;
@@ -52,6 +53,7 @@ final class ContextListeners {
     final CopyOnWriteArrayList<TickListener> tick = list(TickListener.class);
     final CopyOnWriteArrayList<TransactionListener> transaction = list(TransactionListener.class);
     final CopyOnWriteArrayList<KeepAliveListener> keepAlive = list(KeepAliveListener.class);
+    final CopyOnWriteArrayList<SocketListener> socket = list(SocketListener.class);
     final CopyOnWriteArrayList<FlagListener> flag = list(FlagListener.class);
     final CopyOnWriteArrayList<MotionListener> motion = list(MotionListener.class);
     final CopyOnWriteArrayList<ItemUseListener> itemUse = list(ItemUseListener.class);
@@ -339,6 +341,10 @@ final class ContextListeners {
                 ListenerFailures.failed(listener, failure);
             }
         }
+    }
+
+    void onSocketSample(long nanos) {
+        each(socket, l -> l.onSocketSample(player, nanos));
     }
 
     void onUnknownKeepAlive(long id, long nanos) {
