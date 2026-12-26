@@ -22,7 +22,7 @@ disappears), another item in use (sword, bow, food), and bites not reeled in wit
 **1.9+ clients (from 2026-12-22).** The bite, the hook and the order of the use packet are the same, but a player who
 stands still sends no flying packets, so ticks cannot be counted. The reaction took at most `arrival of the C08 - writing
 of the bite - fastest recent round trip`; up to 110 ms fails. Late packets only make it longer. A bite not answered
-within 2 s is dropped. Flags only.
+within 2 s is dropped.
 
 **Freezes.** A client that freezes
 right after the bite runs several ticks at once; the time requirement (≤ 110 ms) keeps it out.

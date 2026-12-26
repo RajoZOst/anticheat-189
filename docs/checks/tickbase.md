@@ -102,7 +102,7 @@ proof as a TickBase pause. Hold 2 ticks: TickBaseB; 3+: TickBaseA confirmed. Mea
 
 ## 1.9+ clients (2026-12-22)
 
-TickBaseA and B judge 1.9+ clients as a version branch, only flags. A 1.9-1.21.1 client sends nothing for a tick in which
+TickBaseA and B judge 1.9+ clients as a version branch. A 1.9-1.21.1 client sends nothing for a tick in which
 nothing changed, so the due tick of the proof may have run there. No later tick makes up for one that ran: such a pause counts
 when every tick of it was made up, or as on 1.8.9 when the first move after it is too far for a tick after an idle one
 (`TickSpans.tickGap` 0). A TickBase that loses ticks is missed there while it does not run. Simulated

@@ -115,7 +115,7 @@ client that skips idle ticks (1.9-1.21.1; it sends no flying packet while it sta
 click by the `S2D`'s send time only (at most 50 ms after the send less the fastest round trip), B only spans proven
 one tick, and C moves its second on by the most ticks each span may hold, so the window never covers more than a
 second.
-Details and sources: `docs/CLIENT-1.9.md`, "Inventory checks". Only flags for 1.9+ (`Punisher.viaFlagOnly`).
+Details and sources: `docs/CLIENT-1.9.md`, "Inventory checks".
 
 ## False positives and traces
 

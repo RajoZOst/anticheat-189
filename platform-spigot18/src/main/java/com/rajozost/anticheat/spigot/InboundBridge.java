@@ -392,10 +392,10 @@ final class InboundBridge implements PacketListener {
                 ForgeProbe.send(event.getUser());
             }
             TimerChecks timer = session.check(TimerChecks.class);
-            if (timer != null && timer.takeExcessTick() && checks.settings().timerDrop() && session.fullChecks()) {
+            if (timer != null && timer.takeExcessTick() && checks.settings().timerDrop()
+                    && checks.punisher().stops(session)) {
                 // A tick beyond real time (TimerA): the server never runs it, so timer gives no extra movement, eating,
-                // regeneration or bow ticks. Judged and recorded above like any other. Not for Via clients (only
-                // flagged there).
+                // regeneration or bow ticks. Judged and recorded above like any other.
                 event.setCancelled(true);
                 session.penalties.countDroppedTick();
             }
@@ -404,11 +404,11 @@ final class InboundBridge implements PacketListener {
             if (interact.getAction() == WrapperPlayClientInteractEntity.InteractAction.ATTACK) {
                 long overflow = session.context().droppedAttacks();
                 sink.clientAttack(now, interact.getEntityId());
-                if (session.context().droppedAttacks() != overflow && session.fullChecks()) {
+                if (session.context().droppedAttacks() != overflow && checks.punisher().stops(session)) {
                     // Beyond the attacks one client tick is judged for (16): no check sees it, so the server never
-                    // applies it. Costs a 1.8.9 client nothing: clicks it buffered over a freeze all go in one tick, at
-                    // the same target, inside its hurt resistance. (1.9+ skip idle flying packets, so a span is not
-                    // one tick there.)
+                    // applies it. Costs a vanilla client nothing: clicks it buffered over a freeze all go in one tick, at
+                    // the same target, inside its hurt resistance. (Never counted for a client that skips idle ticks,
+                    // whose span is not one tick: PlayerContext.droppedAttacks.)
                     event.setCancelled(true);
                     session.penalties.countCancelledAttack();
                 } else if (checks.hits().shouldCancelAttack(session, now)) {

@@ -588,7 +588,7 @@ fighting. `sim-aura-smooth-unrounded` (smoothed aim without whole mouse steps) i
 - KillAuraA catches a post aura only when a transaction answer lands between the attack and the next flying packet.
 - KillAuraA and KillAuraD still judge riding players, and no riding trace exists yet.
 - 1.9+ clients (ViaVersion, from 2026-12-21): KillAuraA (the swing directly after the attack, from 2026-12-22 the whole
-  order) and KillAuraI (only on spans proven one tick) as version branches, only flags; from 2026-12-22 also KillAuraD, F, G
+  order) and KillAuraI (only on spans proven one tick) as version branches; from 2026-12-22 also KillAuraD, F, G
   and M with the tick gap of each flying packet (KillAuraG: a one-frame jump of a 1.11+ client at a low frame rate is not
   judged), and (#390) KillAuraE, J and KillAuraA's attack in the middle of a dig, with the use a 1.9+ client surely goes
   on with (`SureUse`). Facts, rules and measurements: `docs/CLIENT-1.9.md`, "KillAura and AutoClicker" and "Aim".

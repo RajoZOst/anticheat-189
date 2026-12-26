@@ -2,26 +2,18 @@ package com.rajozost.anticheat.spigot.menu;
 
 import com.rajozost.anticheat.core.check.CheckType;
 import com.rajozost.anticheat.core.shield.ShieldOption;
-import com.rajozost.anticheat.spigot.Punisher;
 
 /** What each Anti-ESP switch is called and does, and a rule's text with how 1.9+ clients are judged. */
 final class MenuTexts {
 
     static String ruleText(CheckType type) {
-        String via = viaText(type.family());
-        return type.text() + (via == null ? "" : " " + via);
+        return type.text() + " " + viaText(type);
     }
 
-    /**
-     * How a 1.9+ client (ViaVersion) is judged by this family: its version branch (CheckRegistry.attach, the
-     * non-fullChecks branch, and Punisher.viaFlagOnly); null when only 1.8.9 and 1.7 clients are.
-     */
-    static String viaText(String family) {
-        if (family.equals("Reach") || family.equals("Hitbox")) {
-            return "1.9+ clients: judged with their version's reach and hitboxes.";
-        }
-        return Punisher.viaFlagOnly(family)
-                ? "1.9+ clients: judged with their version's rules (flag only, no setback, hit cancel or ban)." : null;
+    /** How a 1.9+ client (ViaVersion) is judged by this rule: its version branch ({@code CheckRegistry.attachVia}). */
+    static String viaText(CheckType type) {
+        return type == CheckType.CRITICALS_C || type == CheckType.KILLAURA_H ? "1.9+ clients: not judged."
+                : "1.9+ clients: judged with their version's rules.";
     }
 
     static String shieldName(ShieldOption option) {

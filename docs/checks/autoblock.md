@@ -49,7 +49,7 @@ block and so never trips a per-tick rule.
 
 ## 1.9+ clients (ViaVersion, from 2026-12-22)
 
-A and B judge 1.9+ clients that join through this server's ViaVersion, as version branches (only flags). The key
+A and B judge 1.9+ clients that join through this server's ViaVersion, as version branches. The key
 handling is the same in every release read (1.9.4, 1.12.2, 1.21.3, 26.1, decompiled): `handleKeybinds` releases only
 while an item is in use and then drops the tick's clicks, otherwise it runs each buffered press through
 `startUseItem` and repeats it while the key is held, no item is in use and `rightClickDelay` (4) ran out.

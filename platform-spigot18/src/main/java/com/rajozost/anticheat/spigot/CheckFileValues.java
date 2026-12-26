@@ -53,7 +53,8 @@ final class CheckFileValues {
             "VelocityC", "VelocityD", "VelocityF", "VelocityH", "VelocityJ", "WTapC"};
 
     /** Settings of features that no longer exist (the guard clone, the proxy plugin, the Discord webhook). */
-    static final String[] REMOVED_SETTINGS = {"guard-clone", "blinkg-proxy", "discord", "alts.discord"};
+    static final String[] REMOVED_SETTINGS = {"guard-clone", "blinkg-proxy", "discord", "alts.discord",
+            "mitigation.setback-newer-clients"};
 
     /** Set once a config.yml listing every check with its defaults (before 2026-12-16) has been cut down. */
     static final String SHORT_CONFIG_MIGRATION = "migrations.short-config";
@@ -350,7 +351,7 @@ final class CheckFileValues {
         for (String path : REMOVED_SETTINGS) {
             if (file.isSet(path)) {
                 file.set(path, null);
-                log.accept("config.yml: " + path + " removed, that feature no longer exists");
+                log.accept("config.yml: " + path + " removed, that setting no longer exists");
                 changed = true;
             }
         }

@@ -31,7 +31,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.LongAdder;
-import java.util.function.BooleanSupplier;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 /**
@@ -73,7 +73,8 @@ final class WallService implements Listener {
     private final BlocksShadow shadow;
     private Runnable endOfTickEnd;
     private volatile int viaLinks = RayShapes.LINKS_NONE;
-    private final BooleanSupplier validateHits;
+    /** Whether hits through walls are refused for a player ({@code mitigation.validate-hits}, {@link Punisher#stops}). */
+    private final Predicate<Session> refusesHits;
     /** The owner's mitigation per check: the Phase glitch guard follows PhaseC's. */
     private final Supplier<Punishments> punishments;
     /**
@@ -82,7 +83,7 @@ final class WallService implements Listener {
      */
     private static final long BED_GRACE_NANOS = 2_000_000_000L;
 
-    WallService(JavaPlugin plugin, SessionRegistry sessions, PlayerObstacles obstacles, BooleanSupplier validateHits,
+    WallService(JavaPlugin plugin, SessionRegistry sessions, PlayerObstacles obstacles, Predicate<Session> refusesHits,
                 Supplier<SetbackRules> setbackRules, Supplier<Punishments> punishments, ParallelDrain pool,
                 FailureLog failures, PistonMoveLog pistonMoves, WorldCopies copies) {
         this.shadow = BlocksShadow.ON ? new BlocksShadow(plugin.getLogger()) : null;
@@ -95,7 +96,7 @@ final class WallService implements Listener {
         this.failures = failures;
         this.sessions = sessions;
         this.obstacles = obstacles;
-        this.validateHits = validateHits;
+        this.refusesHits = refusesHits;
         this.pool = pool;
         this.lanes = new Lane[pool.lanes()];
         lanes[0] = new Lane(view, new BukkitMotionView(recent),
@@ -137,19 +138,20 @@ final class WallService implements Listener {
     /**
      * Server-side hit validation's wall rule ({@code mitigation.validate-hits}): a hit through full blocks is refused
      * as the server applies it, before any other plugin sees the damage (no damage, no knockback, no sprint reset).
-     * Only for native 1.8.9 clients, whose attacks the network thread held until {@link WallChecks} had captured them.
+     * A 1.9+ client is judged with its release's eye and look; an attack still waiting for its flying packet refuses
+     * nothing.
      * Runs once per damaging hit: the cost of one WallA/WallC proof per attack in the window, on the main thread.
      */
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     public void onHit(EntityDamageByEntityEvent event) {
         if (event.getCause() != EntityDamageEvent.DamageCause.ENTITY_ATTACK || !(event.getDamager() instanceof Player)
-                || !(event.getEntity() instanceof Player) || !validateHits.getAsBoolean()) {
+                || !(event.getEntity() instanceof Player)) {
             return;
         }
         Player attacker = (Player) event.getDamager();
         Session session = sessions.get(attacker.getUniqueId());
         WallChecks checks = session == null ? null : session.drained.walls;
-        if (checks == null || !session.fullChecks()) {
+        if (checks == null || !refusesHits.test(session)) {
             return;
         }
         long now = System.nanoTime();
