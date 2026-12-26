@@ -12,7 +12,7 @@ enum NetRoute {
     DIRECT(PeerGuard.Verdict.OWN.text, ConnectionEvents.PEER_PLAYER),
     /** A proxy that ends TCP and tells the player's address: the socket is the way to it, and all of that. */
     FORWARDED("behind TCPShield, HAProxy or another proxy with IP forwarding", ConnectionEvents.PEER_PROXY),
-    /** The kernel has no connection from the player's address: a proxy with PROXY protocol that changes the channel's. */
+    /** The kernel has no connection from the player's address: PROXY protocol that changes the channel's address. */
     REWRITTEN("behind a proxy that rewrites the address (PROXY protocol)", ConnectionEvents.PEER_PROXY),
     /** The socket shows the way to the last proxy. What stands in front of that one is not known. */
     BUNGEE("behind BungeeCord/Velocity", ConnectionEvents.PEER_PROXY),

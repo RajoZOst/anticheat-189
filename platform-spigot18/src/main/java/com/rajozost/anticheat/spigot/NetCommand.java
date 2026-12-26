@@ -32,8 +32,8 @@ final class NetCommand {
     }
 
     /**
-     * {@code /cryon net [player]}: each player's route (direct, or which proxy is in front), how long its parts are, and
-     * the network ping against the game ping.
+     * {@code /cryon net [player]}: each player's route (direct, or which proxy is in front), how long its parts are,
+     * and the network ping against the game ping.
      */
     void net(CommandSender sender, String[] args) {
         String p = ChatColor.WHITE.toString();

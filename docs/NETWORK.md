@@ -116,6 +116,10 @@ the detour: up to 24 ms of it still count as the player's, so the limit is about
 With a proxy whose distance is not known, a lost packet may cost anything up to the whole ping: BacktrackA excuses all of
 that, and the 80 ms limit counts the whole ping as before.
 
+**TCPShield in front of BungeeCord/Velocity.** This server only has the connection to the BungeeCord. Which of the
+BungeeCord's connections to TCPShield is whose cannot be told from here, also when both run on one machine, so the detour
+stays part of the ping there.
+
 ## How to check a server
 
 - `/cryon net` lists every player's route. Behind classic TCPShield: "behind TCPShield, HAProxy or another proxy with IP

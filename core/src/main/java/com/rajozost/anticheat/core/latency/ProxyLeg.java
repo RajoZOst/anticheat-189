@@ -4,18 +4,18 @@ import com.rajozost.anticheat.core.ConnectionEvents;
 
 /**
  * The player's own part of the round trip when a proxy that ends its TCP connection stands in front of this server
- * (TCPShield, HAProxy, BungeeCord): the floor less the way to the proxy, which the kernel's round trip of the socket to it
- * bounds ({@link ConnectionEvents#socketSample}). A packet lost between the player and the proxy is sent again by one of
- * the two, so it costs a round trip of this leg, not of the whole line.
+ * (TCPShield, HAProxy, BungeeCord): the floor less the way to the proxy, which the kernel's round trip of the socket to
+ * it bounds ({@link ConnectionEvents#socketSample}). A packet lost between the player and the proxy is sent again by one
+ * of the two, so it costs a round trip of this leg, not of the whole line.
  *
- * <p>Without a proxy the leg is the whole floor. With one whose distance is not known it is anything up to that. One per
- * connection, written on its network thread; any thread may read it. O(1), no allocation.
+ * <p>Without a proxy the leg is the whole floor. With one whose distance is not known it is anything up to that. One
+ * per connection, written on its network thread; any thread may read it. O(1), no allocation.
  */
 public final class ProxyLeg {
 
     /**
-     * The lowest bound lies up to this far above the round trip: 10 ms of the kernel's column, 4 of its clock, jitter. The
-     * others may lie 40 ms higher, because the proxy's acknowledgements wait for a packet to go with; those of a
+     * The lowest bound lies up to this far above the round trip: 10 ms of the kernel's column, 4 of its clock, jitter.
+     * The others may lie 40 ms higher, because the proxy's acknowledgements wait for a packet to go with; those of a
      * connection's first packets and of bursts of full ones (chunks) do not.
      */
     static final long SLACK_NANOS = 24_000_000L;

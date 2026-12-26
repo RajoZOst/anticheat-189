@@ -74,8 +74,8 @@ public final class UplinkClock {
 
     /**
      * An own transaction written at {@code writeNanos} was answered at {@code nanos}; {@code floorNanos} the
-     * connection's floor round trip (-1 unknown), {@code ownNanos} the player's own part of it, over which a lost segment is
-     * sent again ({@link ProxyLeg}).
+     * connection's floor round trip (-1 unknown), {@code ownNanos} the player's own part of it, over which a lost
+     * segment is sent again ({@link ProxyLeg}).
      */
     public void onAnswer(long nanos, long writeNanos, long floorNanos, long ownNanos) {
         if (floorNanos >= 0) {

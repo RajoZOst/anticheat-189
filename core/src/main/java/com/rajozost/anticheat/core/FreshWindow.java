@@ -53,8 +53,8 @@ final class FreshWindow {
     }
 
     /**
-     * How far beyond its floor round trip {@code floor} this client may answer {@code now}. {@code own}: the player's own
-     * part of that ({@link com.rajozost.anticheat.core.latency.ProxyLeg}), which is what a lost segment holds for.
+     * How far beyond its floor round trip {@code floor} this client may answer {@code now}. {@code own}: the player's
+     * own part of that ({@link com.rajozost.anticheat.core.latency.ProxyLeg}), which is what a lost segment holds for.
      */
     static long nanos(LatencyTracker latency, CalmJitter calmJitter, long now, long floor, long own) {
         boolean slowLine = own > highFloorNanos;

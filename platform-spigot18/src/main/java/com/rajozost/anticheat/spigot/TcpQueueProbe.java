@@ -17,8 +17,8 @@ import java.util.concurrent.Executor;
 
 /**
  * What stands between each player and this server ({@link NetRoute}), and so what the kernel's TCP data
- * ({@link SocketSampler}, Linux only) is about: the player's own machine, or a proxy that ends TCP and acknowledges for the
- * client, which would make lag behind it look like Blink In. A proxy is known by {@code bungeecord: true} in spigot.yml, by
+ * ({@link SocketSampler}, Linux only) is about: the player's own machine, or a proxy that ends TCP and acknowledges for
+ * the client, which would make lag behind it look like Blink In. A proxy is known by {@code bungeecord: true} in spigot.yml, by
  * a game address that differs from the socket's (IP forwarding), or by a socket the kernel has no row for (PROXY protocol
  * that changes the channel's address); {@link PeerGuard} finds those that do not forward. The lag checks need it on every
  * system: a packet lost behind a proxy costs the player's own part of the route ({@code latency.ProxyLeg}).
@@ -137,11 +137,9 @@ final class TcpQueueProbe {
         for (Session session : sessions.all()) {
             NetRoute route = route(session, now);
             forwardedNow += route == NetRoute.FORWARDED || route == NetRoute.REWRITTEN ? 1 : 0;
-            if (route != session.route()) {
-                session.route(route);
-                if (sampler == null) {
-                    tell(session, route);
-                }
+            session.route(route);
+            if (sampler == null) {
+                tell(session, route);
             }
         }
         forwarded = forwardedNow;
@@ -176,7 +174,7 @@ final class TcpQueueProbe {
                 kernel != null && kernel.missing());
     }
 
-    /** Without a {@link SocketSampler} nothing else brings the route to the checks. */
+    /** Without a {@link SocketSampler} nothing else brings the route to the checks, and to a trace that starts later. */
     private static void tell(Session session, NetRoute route) {
         Executor loop = session.packets.eventLoop();
         if (loop == null) {
