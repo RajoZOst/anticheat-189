@@ -126,7 +126,8 @@ own state of those cells (`PredictionWorld.serverState`, read on the main thread
 a box the server holds there is a glitch. The safe position is frozen at once (`markMoveFail`), and after 500 ms
 (`GLITCH_CONFIRM_NANOS`, the time a legit dig or allowed click needs to reach the server's world) the player is set back
 if the server still holds the block in the same state. A door the server opened, a block the dig broke, the open side of
-a door and the near side of the block are never set back. Nothing is reported: the client did not cheat, it only lost a
+a door and the near side of the block are never set back. Neither is a player in a chunk still on its way
+(`columnInFlight`): without it the client sinks into the ground by itself, as right after a login on a slow line. Nothing is reported: the client did not cheat, it only lost a
 race the server must win. `GlitchGuardTest`: knock through a refused door, push into a refused door and a mined block the
 server restored are set back; a door the server opened and legit moves past it are not.
 

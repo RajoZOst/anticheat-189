@@ -147,7 +147,7 @@ class CheckFileValuesTest {
         assertFalse(CheckFileValues.migrate(file, ConfigMigrations.RETIRED_DEFAULTS, s -> { }));
         for (String key : new String[]{ConfigMigrations.DISPLACE_OFF_MIGRATION, ConfigMigrations.PREDICTION_SETBACK_MIGRATION,
                 ConfigMigrations.CANCEL_HITS_MIGRATION,
-                ConfigMigrations.VERSION_KICK_MIGRATION}) {
+                ConfigMigrations.VERSION_LET_IN_MIGRATION}) {
             assertTrue(file.getBoolean(key), key);
         }
     }

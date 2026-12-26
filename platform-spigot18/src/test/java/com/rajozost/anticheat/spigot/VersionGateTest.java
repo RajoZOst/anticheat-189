@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.InputStream;
 import java.util.Map;
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
 import org.yaml.snakeyaml.Yaml;
 
@@ -35,19 +36,33 @@ class VersionGateTest {
 
     @Test
     void messageNamesTheVersion() {
-        assertEquals("§cThis server only allows Minecraft 1.8.9 and 1.7.10.\n§7You joined with 1.20.4."
-                + " Switch version and join again.", VersionGate.message(VersionGate.DEFAULT_MESSAGE, "1.20.4"));
+        assertEquals("§cThis server does not allow your Minecraft version.\n§7You joined with 1.20.4."
+                + " Switch to 1.8.9 and join again.", VersionGate.message(VersionGate.DEFAULT_MESSAGE, "1.20.4"));
     }
 
     @Test
     @SuppressWarnings("unchecked")
-    void configShipsTheGateOn() throws Exception {
+    void configLetsNewerVersionsInAndKeepsUnknownOnesOut() throws Exception {
         try (InputStream in = VersionGateTest.class.getResourceAsStream("/config.yml")) {
             Map<String, Object> section = (Map<String, Object>) ((Map<String, Object>) new Yaml().load(in))
                     .get("client-version");
-            assertEquals(Boolean.TRUE, section.get("kick"));
+            assertEquals(Boolean.FALSE, section.get("kick"));
             assertEquals(Boolean.TRUE, section.get("kick-unknown"));
             assertEquals(VersionGate.DEFAULT_MESSAGE, section.get("kick-message"));
         }
+    }
+
+    @Test
+    void oldDefaultKickIsSwitchedOffOnceAndAnOwnersOwnStays() {
+        YamlConfiguration file = new YamlConfiguration();
+        file.set("client-version.kick", true);
+        file.set("client-version.kick-message", "&cThis server only allows Minecraft 1.8.9 and 1.7.10."
+                + "\n&7You joined with %version%. Switch version and join again.");
+        assertTrue(ConfigMigrations.run(file, s -> { }));
+        assertFalse(file.getBoolean("client-version.kick", true));
+        assertEquals(VersionGate.DEFAULT_MESSAGE, file.getString("client-version.kick-message"));
+        file.set("client-version.kick", true);
+        ConfigMigrations.run(file, s -> { });
+        assertTrue(file.getBoolean("client-version.kick"), "switched on again by the owner");
     }
 }
