@@ -1,9 +1,11 @@
 package com.rajozost.anticheat.core.check.pingspoof;
 
+import com.rajozost.anticheat.core.ConnectionEvents;
 import com.rajozost.anticheat.core.PlayerContext;
 import com.rajozost.anticheat.core.check.CheckConfig;
 import com.rajozost.anticheat.core.check.CheckType;
 import com.rajozost.anticheat.core.check.Violation;
+import com.rajozost.anticheat.core.util.Stamps;
 import com.rajozost.anticheat.core.sim.NetworkSimulation;
 import org.junit.jupiter.api.Test;
 
@@ -206,7 +208,7 @@ class PingSpoofChecksTest {
                 answerTransaction(t + (network + held + random.nextInt(17)) * MS);
                 t += 50 * MS;
             }
-            checks.kernelRtt(player, t, kernel * MS);
+            player.socketSample(t, t, ConnectionEvents.PEER_PLAYER, Stamps.NEVER, Long.MAX_VALUE, (int) (kernel * 1_000L), 0);
         }
         return t;
     }
@@ -264,8 +266,8 @@ class PingSpoofChecksTest {
     /**
      * PingSpoofD: {@code seconds} of play at 1 ms resolution. A transaction every 50 ms; the client's kernel ACK is
      * back {@code rtt} ms after the write (plus {@code delayedAck}); the answer after {@code rtt}, a frame wait of
-     * 0-16 ms and {@code held(t)} ms. Every 100 ms the server reads its queue while a transaction has waited 100 ms,
-     * and passes a proof when nothing written is unacknowledged.
+     * 0-16 ms and {@code held(t)} ms. The server reads its socket every 25 ms while an answer is 20 ms late, which says
+     * what the client's machine has acknowledged by then.
      */
     private long playHolds(long start, int seconds, long rtt, long delayedAck, java.util.function.LongUnaryOperator held) {
         return playHolds(start, seconds, rtt, delayedAck, held, ms -> false, ms -> false);
@@ -282,6 +284,7 @@ class PingSpoofChecksTest {
         boolean queuedTick = false;
         java.util.ArrayDeque<long[]> pending = new java.util.ArrayDeque<>(); // {written, ackBack, answer}
         java.util.ArrayDeque<long[]> unacked = new java.util.ArrayDeque<>();
+        long acknowledged = Stamps.NEVER;
         long end = start + seconds * 1000L;
         for (long ms = start; ms < end; ms++) {
             if (ms % 50 == 25 && !silent.test(ms)) {
@@ -301,15 +304,14 @@ class PingSpoofChecksTest {
                 unacked.add(tx);
             }
             while (!unacked.isEmpty() && unacked.peek()[1] <= ms) {
-                unacked.poll();
+                acknowledged = unacked.poll()[0] * MS;
             }
             while (!pending.isEmpty() && pending.peek()[2] <= ms) {
                 pending.poll();
                 answerTransaction(ms * MS);
             }
-            if (ms % 100 == 37 && !pending.isEmpty() && ms - pending.peek()[0] >= PingSpoofChecks.PENDING_MS
-                    && unacked.isEmpty()) {
-                checks.kernelAcked(player, ms * MS, ms * MS);
+            if (ms % 25 == 12 && ms * MS - player.latency().answerDueNanos() >= 20 * MS && !pending.isEmpty()) {
+                player.socketSample(ms * MS, ms * MS, ConnectionEvents.PEER_PLAYER, acknowledged, 0L, -1, 0);
             }
         }
         return end;
@@ -376,10 +378,38 @@ class PingSpoofChecksTest {
     }
 
     @Test
-    void highPingIsNotJudgedByPingSpoofD() {
-        // 80 ms: something written is always in flight, so the queue is never seen empty.
-        playHolds(0, 20, 80, 0, ms -> 350);
+    void fakeLagAt80MsFailsPingSpoofD() {
+        fakeLagFailsPingSpoofD(80);
+    }
+
+    @Test
+    void fakeLagAt200MsFailsPingSpoofD() {
+        fakeLagFailsPingSpoofD(200);
+    }
+
+    /** At this ping something written is always on its way: the queue is never empty. */
+    private void fakeLagFailsPingSpoofD(long ping) {
+        long t = playHolds(0, 20, ping, 0, ms -> 0);
+        assertEquals(0, checks.failures(CheckType.PINGSPOOF_D));
+        playHolds(t, 15, ping, 0, ms -> 350);
+        assertTrue(checks.failures(CheckType.PINGSPOOF_D) >= 3, "failures " + checks.failures(CheckType.PINGSPOOF_D));
+    }
+
+    /** What a proxy acknowledges says nothing about the player behind it. */
+    @Test
+    void aProxysSocketProvesNothing() {
+        for (int i = 0; i < 400; i++) {
+            long t = i * 50 * MS;
+            transaction(t);
+            player.socketSample(t + 25 * MS, t + 25 * MS, ConnectionEvents.PEER_PROXY, t, 0L, 5_000, 0);
+            checks.onClientTick(player, t + 40 * MS);
+            if (i >= 6) {
+                answerTransaction(t + 45 * MS);
+            }
+        }
         assertEquals(0, checks.kernelHold().judged());
+        assertEquals(0, checks.kernelPing().samples());
+        assertEquals(0, checks.failures(CheckType.PINGSPOOF_C) + checks.failures(CheckType.PINGSPOOF_D));
     }
 
     /** One transaction every 50 ms for {@code seconds}, answered {@code rtt(i)} ms later. */

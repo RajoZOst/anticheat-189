@@ -32,6 +32,7 @@ final class WireBytes extends ChannelOutboundHandlerAdapter {
     private final long[] markNanos = new long[MARKS];
     private int marks;
     private int oldest;
+    private long acknowledged;
 
     private WireBytes(Channel channel, LatencyTracker latency) {
         this.channel = channel;
@@ -68,12 +69,18 @@ final class WireBytes extends ChannelOutboundHandlerAdapter {
         return pending == null ? 0L : passed - pending.totalPendingWriteBytes();
     }
 
-    /** When the last own transaction within the first {@code bytes} bytes was written, or {@link Stamps#NEVER}. */
+    /**
+     * The other end has the first {@code bytes} bytes: when the last own transaction it has was written, or
+     * {@link Stamps#NEVER}. Event loop.
+     */
     long writtenNanos(long bytes) {
-        while (marks - oldest > 1 && markBytes[oldest + 1 & MARKS - 1] <= bytes) {
+        // Netty counts a large packet as unsent until all of it is: never less than was known before.
+        acknowledged = Math.max(acknowledged, bytes);
+        while (marks - oldest > 1 && markBytes[oldest + 1 & MARKS - 1] <= acknowledged) {
             oldest++;
         }
-        return marks == oldest || markBytes[oldest & MARKS - 1] > bytes ? Stamps.NEVER : markNanos[oldest & MARKS - 1];
+        return marks == oldest || markBytes[oldest & MARKS - 1] > acknowledged ? Stamps.NEVER
+                : markNanos[oldest & MARKS - 1];
     }
 
     /** Event loop: starts counting, or returns null when the connection closed or is counted already. */

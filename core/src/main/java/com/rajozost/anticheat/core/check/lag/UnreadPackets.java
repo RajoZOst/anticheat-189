@@ -9,15 +9,15 @@ import com.rajozost.anticheat.core.latency.SocketAcks;
 import com.rajozost.anticheat.core.util.Stamps;
 
 /**
- * BlinkG (Blink In): the client's machine has had the oldest unanswered own transaction for {@value #CONFIRM_MS} ms or more
- * ({@link SocketAcks}), yet it is still unanswered {@value #MIN_HELD_MS} ms beyond the floor, while the client's ticks keep
- * coming. The game handles what it received at the start of every frame, and has not handled this. A network that holds
+ * BlinkG (Blink In): the client's machine has the oldest unanswered own transaction ({@link SocketAcks}), yet it is still
+ * unanswered {@value #MIN_HELD_MS} ms beyond the floor, while the client's ticks keep coming. The game handles what it received at the start of every frame, and has not handled this. A network that holds
  * the server's packets holds them before the client's machine, which then acknowledges nothing. Needs a direct connection:
  * a proxy acknowledges for the client.
  */
 final class UnreadPackets {
 
     static final int MIN_HELD_MS = 500;
+    /** Seen again at least this long after the first time, for the same transaction. */
     static final int CONFIRM_MS = 150;
     /** The client's ticks must still be coming (a frozen game handles nothing). */
     static final int TICK_GAP_MS = 150;
@@ -25,6 +25,9 @@ final class UnreadPackets {
     private final SubCheck check;
     private final LagLine line;
     private final BlinkSeries series;
+    /** The oldest unanswered transaction when all of this was first true for it, and when that was. */
+    private long pending = -1L;
+    private long firstSeen;
     /** The transaction the check failed on. */
     private long flagged = -1L;
 
@@ -45,7 +48,13 @@ final class UnreadPackets {
             return;
         }
         long received = player.socket().receivedNanos(oldest);
-        if (received != Stamps.NEVER && nanos - received >= CONFIRM_MS * MS) {
+        if (received == Stamps.NEVER) {
+            return;
+        }
+        if (oldest != pending) {
+            pending = oldest;
+            firstSeen = nanos;
+        } else if (nanos - firstSeen >= CONFIRM_MS * MS) {
             flagged = oldest;
             series.fail(player, check, age, String.format(
                     "a transaction unanswered for %.0fms (floor %.0fms) although the client's machine had acknowledged"
