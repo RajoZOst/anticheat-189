@@ -19,7 +19,10 @@ attack. Only native 1.8.x clients are checked.
 ## Model
 
 **Floor.** The fastest transaction round trip answered in the last 30 s. It is what the connection can do when
-nothing holds packets back. Both checks abstain while the floor is above 80 ms (see Limitations).
+nothing holds packets back. Both checks abstain while the floor is above 80 ms (see Limitations). Behind a proxy that ends
+TCP (TCPShield, HAProxy) the player's own part of it counts for that, for what a lost packet costs, and for the lengths of
+BlinkD and BlinkF: the floor less the way to the proxy (`latency/ProxyLeg`, from 2026-12-26; measurements in
+[`../NETWORK.md`](../NETWORK.md), "The detour").
 
 **Inbound hold (BacktrackA).** A run of answers more than 50 ms (+ `margin`) above the floor, during which the
 client's flying packets kept arriving with no gap over 110 ms, and where the hold exceeds the longest tick gap since it
@@ -1337,7 +1340,8 @@ every lag cheat caught before is caught again.
   Static) is indistinguishable from a player who really has that ping: the server cannot measure one-way delay.
   PingSpoofC (`pingspoof.md`) compares it with the kernel's TCP round trip on a direct connection. Reach
   still judges every hit against what the client had been sent, so the gain is limited to what real ping gives.
-- **Slow connections are not judged by BacktrackA/B and FakeLagA/B.** Above an 80 ms floor, real jitter (and Clumsy)
+- **Slow connections are not judged by BacktrackA/B and FakeLagA/B.** Above an 80 ms floor (behind a proxy whose distance
+  is known: 80 ms of the player's own part), real jitter (and Clumsy)
   produces holds of hundreds of milliseconds in every fight, so a hold cannot be told apart from it. BacktrackE-H,
   FakeLagD and BlinkB-F judge at any floor (BlinkD and BlinkF since 2026-12-22).
 - **Low-ping packet loss.** One real bad-wifi trace (delta002) is covered by the baseline. A Clumsy trace with Drop only
