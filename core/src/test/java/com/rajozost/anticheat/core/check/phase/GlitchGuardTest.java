@@ -35,6 +35,7 @@ class GlitchGuardTest {
     static final class World implements PredictionWorld {
         final Map<Long, Integer> client = new HashMap<>();
         final Map<Long, Integer> server = new HashMap<>();
+        boolean inFlight;
 
         static long key(int x, int y, int z) {
             return ((long) x & 0x3FFFFFFL) << 38 | ((long) y & 0xFFFL) << 26 | ((long) z & 0x3FFFFFFL);
@@ -57,6 +58,11 @@ class GlitchGuardTest {
         @Override
         public int state(int x, int y, int z) {
             return client.getOrDefault(key(x, y, z), 0);
+        }
+
+        @Override
+        public boolean columnInFlight(int x, int z) {
+            return inFlight;
         }
 
         @Override
@@ -143,6 +149,26 @@ class GlitchGuardTest {
         assertTrue(sim.checks.glitchPending());
         assertTrue(sim.checks.glitchConfirmed(sim.world, sim.now + PhaseChecks.GLITCH_CONFIRM_NANOS));
         assertTrue(sim.flags.isEmpty(), "a glitch is not reported: " + sim.flags);
+    }
+
+    /** Just logged in, with a slow line: the ground is on its way, and without it the client sinks 0.1 a tick. */
+    @Test
+    void sinkingInAChunkOnItsWayIsNotSetBack() {
+        for (boolean inFlight : new boolean[] {true, false}) {
+            Sim sim = new Sim();
+            sim.world.inFlight = inFlight;
+            for (int x = -4; x <= 8; x++) {
+                for (int z = -4; z <= 4; z++) {
+                    sim.world.client.put(World.key(x, 63, z), 1 << 4 | BlockStates.OR_AIR);
+                }
+            }
+            sim.at(0.5D, 0.5D);
+            sim.at(0.5D, 0.5D);
+            sim.now += TICK;
+            sim.ctx.clientFlying(sim.now, true, 0.5D, 63.902D, 0.5D, true, 0.0F, 0.0F, false);
+            // In a chunk the client has, only a block of its own makes the ground open: that is a glitch.
+            assertEquals(!inFlight, sim.checks.glitchPending());
+        }
     }
 
     @Test
