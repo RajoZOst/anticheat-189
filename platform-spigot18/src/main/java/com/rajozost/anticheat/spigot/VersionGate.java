@@ -9,17 +9,15 @@ import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.plugin.Plugin;
 
 /**
- * {@code client-version.kick} (on by default): keeps 1.9+ clients (through ViaVersion) off the server. Most checks judge
- * them by their release's rules, but only with alerts, so a cheat client with a built-in version switcher (ViaMCP)
- * could otherwise join as 1.9+ and be stopped by little more than Reach and Hitbox. 1.8.x and 1.7 (ViaRewind) pass.
- * {@code client-version.kick-unknown} (on by default): the same for a client whose version PacketEvents does not know.
- * ClientE reports them whether or not they are kicked. Main thread, once per join; behind a proxy the version can
+ * {@code client-version.kick} (off by default): keeps 1.9+ clients (through ViaVersion) off the server. 1.8.x and 1.7
+ * (ViaRewind) pass. {@code client-version.kick-unknown} (on by default): the same for a client whose version
+ * PacketEvents does not know, which has no rules to be judged by. ClientE logs them whether or not they are kicked. Main thread, once per join; behind a proxy the version can
  * arrive after the join ({@link ClientVersions}), and the gate decides then ({@link #onLateVersion}).
  */
 final class VersionGate implements Listener {
 
     static final String DEFAULT_MESSAGE =
-            "&cThis server only allows Minecraft 1.8.9 and 1.7.10.\n&7You joined with %version%. Switch version and join again.";
+            "&cThis server does not allow your Minecraft version.\n&7You joined with %version%. Switch to 1.8.9 and join again.";
 
     /** Protocol 47 = 1.8.x; every newer release has a higher number. */
     private static final int PROTOCOL_1_8 = 47;
@@ -43,7 +41,7 @@ final class VersionGate implements Listener {
     }
 
     private boolean keepsOut(int protocol) {
-        return keepsOut(protocol, plugin.getConfig().getBoolean("client-version.kick", true),
+        return keepsOut(protocol, plugin.getConfig().getBoolean("client-version.kick", false),
                 plugin.getConfig().getBoolean("client-version.kick-unknown", true));
     }
 
@@ -101,8 +99,8 @@ final class VersionGate implements Listener {
         if (keepsOut(session.protocol()) && !player.hasPermission(Permissions.BYPASS)) {
             kick(player, session, " on the proxy");
         } else {
-            plugin.getLogger().warning(player.getName() + " plays " + version(session) + " through ViaVersion on"
-                    + " the proxy: it gets the 1.9+ checks of its version (client-version.kick is off).");
+            plugin.getLogger().info(player.getName() + " plays " + version(session)
+                    + " through ViaVersion on the proxy: judged by its own version's rules.");
         }
     }
 

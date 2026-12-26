@@ -383,6 +383,7 @@ public final class PlayerContext implements ConnectionEvents, PlayerEvents {
         if (tickRate != null) {
             tickRate.onTick(latency.ackedSequence());
         }
+        socket.onTick(nanos, spans.tickGap() == 0, legacyClient());
         listeners.onClientTick(nanos);
         clicks.nextTick();
         digs.nextTick();
@@ -622,6 +623,7 @@ public final class PlayerContext implements ConnectionEvents, PlayerEvents {
             listeners.onTransactionAnomaly(anomaly, actionId, nanos);
         }
         if (latency.ackedSequence() != ackedBefore) {
+            socket.onAnswer(nanos);
             attacks.held.onAnswer(latency.lastRttNanos(), nanos, !skipsTicks());
             listeners.onTransactionAck(latency.ackedSequence(), latency.lastRttNanos(), nanos);
         }

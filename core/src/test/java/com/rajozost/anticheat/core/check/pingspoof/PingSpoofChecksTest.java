@@ -281,21 +281,20 @@ class PingSpoofChecksTest {
     private long playHolds(long start, int seconds, long rtt, long delayedAck, java.util.function.LongUnaryOperator held,
                            java.util.function.LongPredicate silent, java.util.function.LongPredicate paused) {
         java.util.Random random = new java.util.Random(11);
-        boolean queuedTick = false;
+        int queuedTicks = 0;
         java.util.ArrayDeque<long[]> pending = new java.util.ArrayDeque<>(); // {written, ackBack, answer}
         java.util.ArrayDeque<long[]> unacked = new java.util.ArrayDeque<>();
         long acknowledged = Stamps.NEVER;
         long end = start + seconds * 1000L;
         for (long ms = start; ms < end; ms++) {
             if (ms % 50 == 25 && !silent.test(ms)) {
-                queuedTick = true;
+                queuedTicks++;
             }
             if (paused.test(ms)) {
                 continue;
             }
-            if (queuedTick) {
-                queuedTick = false;
-                checks.onClientTick(player, ms * MS);
+            for (; queuedTicks > 0; queuedTicks--) {
+                tick(ms * MS);
             }
             if (ms % 50 == 0) {
                 transaction(ms * MS);
@@ -335,7 +334,6 @@ class PingSpoofChecksTest {
         long t = playHolds(0, 10, 20, 0, ms -> 0);
         playHolds(t, 20, 20, 0, ms -> ms % 1300 < 300 ? 300 - ms % 1300 : 0, ms -> ms % 1300 < 340, ms -> false);
         assertEquals(0, checks.failures(CheckType.PINGSPOOF_D));
-        assertTrue(checks.kernelHold().frozenSkipped > 0);
     }
 
     @Test
@@ -395,6 +393,11 @@ class PingSpoofChecksTest {
         assertTrue(checks.failures(CheckType.PINGSPOOF_D) >= 3, "failures " + checks.failures(CheckType.PINGSPOOF_D));
     }
 
+    private void tick(long nanos) {
+        player.socket().onTick(nanos, true, false);
+        checks.onClientTick(player, nanos);
+    }
+
     /** What a proxy acknowledges says nothing about the player behind it. */
     @Test
     void aProxysSocketProvesNothing() {
@@ -402,7 +405,7 @@ class PingSpoofChecksTest {
             long t = i * 50 * MS;
             transaction(t);
             player.socketSample(t + 25 * MS, t + 25 * MS, ConnectionEvents.PEER_PROXY, t, 0L, 5_000, 0);
-            checks.onClientTick(player, t + 40 * MS);
+            tick(t + 40 * MS);
             if (i >= 6) {
                 answerTransaction(t + 45 * MS);
             }

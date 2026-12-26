@@ -493,12 +493,12 @@ public enum CheckType {
     /**
      * Transactions answered long after the client's machine acknowledged them, again and again (dynamic FakeLag).
      *
-     * <p>PingSpoofD: margin = ms a transaction may wait after the kernel ACK (a 10 fps frame plus uplink jitter).
+     * <p>PingSpoofD: margin = ms a client's machine may have had a transaction when a tick was due that ran without it.
      */
     PINGSPOOF_D("PingSpoof", "D", "answers held after the client's machine had acknowledged them",
             "Transaction answers held back long after the client's machine had received them, again and "
-                    + "again (FakeLag only in fights). Low ping only.",
-            Rule.of(2.5D, 0.1D, 100.0D).clearAt(300.0D).statistical()),
+                    + "again (FakeLag only in fights).",
+            Rule.of(2.5D, 0.1D, 50.0D).clearAt(300.0D).statistical()),
     /**
      * Game ping far above the server-list ping measured just before the join (constant FakeLag/Backtrack).
      *
@@ -698,11 +698,10 @@ public enum CheckType {
     CLIENT_D("Client", "D", "brand does not fit the client (spoofed or tampered)",
             "The brand does not match the client (fake, sent twice, missing).",
             Rule.standard().noMitigation()),
-    /** Joined with another protocol than 1.8's through ViaVersion/ViaRewind; only Reach/Hitbox judge it. */
-    CLIENT_E("Client", "E", "joined with a version only Reach/Hitbox judge (1.9+)",
-            "Joined with a version other than 1.8 (Via): only Reach/Hitbox, Timer, Velocity, KillAura, "
-                    + "AutoClicker and PredictionA judge it.",
-            Rule.standard().noMitigation()),
+    /** Joined as 1.9+ through ViaVersion, or with an unknown version. No sign of cheating: logged, never rated. */
+    CLIENT_E("Client", "E", "joined with another version than 1.8 (1.9+)",
+            "Joined with a newer version than 1.8 (Via). Not cheating: only written to the log.",
+            Rule.standard().noMitigation().logOnly()),
     /** The Forge version in the mod list belongs to another Minecraft version than the protocol (ViaMCP spoof). */
     CLIENT_F("Client", "F", "Forge version does not fit the joined version (version switcher)",
             "The Forge version does not match the version it joined with (version switcher).",

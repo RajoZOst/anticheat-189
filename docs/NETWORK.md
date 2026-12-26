@@ -20,9 +20,8 @@ the player's own part of the route (see "The detour" below); elsewhere the whole
 Behind BungeeCord or Velocity, install ViaVersion (and ViaRewind for 1.7) on the 1.8.8 server. If Via runs only on the
 proxy, the proxy translates every client to protocol 47 before the server sees it, and the version is known only
 when the proxy names it (ViaVersion's `send-player-details` on Velocity; up to 2 s after the
-join, `docs/checks/client.md`). Until then a client's flags wait; then 1.7 gets 1.7.10's rules and 1.9+ is kicked by
-`client-version.kick` or, with `kick: false`, judged by every check but KeepSprint from a second
-later. If the proxy never names it, every client is judged as 1.8.9. With `bungeecord: true` in spigot.yml and no ViaVersion on the
+join, `docs/checks/client.md`). Until then a client's flags wait; then 1.7 gets 1.7.10's rules and 1.9+ is judged
+by every check but KeepSprint from a second later (or kicked, with `client-version.kick: true`). If the proxy never names it, every client is judged as 1.8.9. With `bungeecord: true` in spigot.yml and no ViaVersion on the
 server, the plugin logs a warning at startup.
 
 ## What classic TCPShield takes away

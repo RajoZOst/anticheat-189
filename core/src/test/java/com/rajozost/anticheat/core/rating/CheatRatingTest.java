@@ -60,6 +60,8 @@ class CheatRatingTest {
     void flagTrust() {
         // A clear, confirmed reach on a stable connection: near proof.
         assertEquals(0.95D, CheckProfile.flagTrust(CheckType.REACH_A, Severity.HIGH, true, 1.0D), 1e-9);
+        // The version a player joined with is no evidence.
+        assertEquals(0.0D, CheckProfile.flagTrust(CheckType.CLIENT_E, Severity.HIGH, true, 1.0D));
         // A border flag: likely measurement error.
         assertTrue(CheckProfile.flagTrust(CheckType.TIMER_A, Severity.BORDER, false, 1.0D) < 0.25D);
         // A test check (KillAuraE) can never be trusted much.
