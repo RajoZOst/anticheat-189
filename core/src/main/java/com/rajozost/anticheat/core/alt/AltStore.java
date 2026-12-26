@@ -31,9 +31,10 @@ public final class AltStore {
 
     public static final int MAX_RECORDS = 50_000;
     /**
-     * An address used by more accounts than this is shared (a proxy without IP forwarding, a school, a café) and links
-     * nobody, unless at least half of them are banned: that is one player and a pile of accounts. A network
-     * ({@code /24}) used by more than {@link #MAX_SUBNET_ACCOUNTS} links nobody either (a provider's NAT).
+     * An address used by more accounts than this is taken for a shared one (a proxy without IP forwarding, a school, a
+     * café) and links nobody, unless at least half of them are banned. That is a rule of thumb, no proof of who owns
+     * them: often it is one player with many accounts, and a match only tells staff. A network ({@code /24}) used by
+     * more than {@link #MAX_SUBNET_ACCOUNTS} links nobody either (a provider's NAT).
      */
     public static final int MAX_IP_ACCOUNTS = 10;
     public static final int MAX_SUBNET_ACCOUNTS = 30;

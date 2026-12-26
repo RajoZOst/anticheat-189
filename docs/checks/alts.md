@@ -49,7 +49,9 @@ from an address on the server's IP ban list gets a message of its own.
 - Siblings and friends on the same network share an IP (60 points = alert). The message shows the traces; check
   sensitivity, language and ping yourself before acting.
 - An address used by more than 10 accounts (proxy without ip-forward, school, café) or a /24 with more than 30 does not
-  count. An address where at least half of the accounts are banned always does: that is one player and a pile of accounts.
+  count. An address still does where at least half of the accounts are banned. That is a rule of thumb: it is often one
+  player with many accounts, but it proves nothing about who owns them. On a shared network the others there are matched
+  too, so read the other traces before acting.
 - Private and loopback addresses (proxy on the same machine, LAN), a provider's own network (100.64.0.0/10) and local IPv6
   networks (fc00::/7), which tunnels between a proxy and its server use, are not hashed at all.
 - Forge without mods, or a pack half the server plays, is the same mod list for everyone who has it, so it counts in full
