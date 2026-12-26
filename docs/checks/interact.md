@@ -74,7 +74,7 @@ every rotation with the vanilla table, OptiFine Fast Math and accurate sine, eac
 
 ## 1.9+ clients (2026-12-22, #303)
 
-Judged as version branches of the same pick, only flags (`docs/CLIENT-1.9.md`, Interact, FastBreak, AutoTool and Nuker):
+Judged as version branches of the same pick (`docs/CLIENT-1.9.md`, Interact, FastBreak, AutoTool and Nuker):
 `version.BlockPick` gives the release's eye heights (1.27 crouching from 1.14, 0.4 swimming from 1.13), look formula,
 pick rotation (head yaw up to 1.10, the tick's own rotation from 1.11, the previous packet's too when the tick may have
 been skipped, and from 1.21.11 the previous yaw with the current pitch: the item pick) and move threshold (a client that

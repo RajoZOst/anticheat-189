@@ -455,7 +455,7 @@ only, ban-vl 0.
 
 ## 1.9+ clients (2026-12-22)
 
-All of PingSpoof (A-H) judges 1.9+ clients as a version branch, only flags. Transactions (1.17+: pings) are answered at
+All of PingSpoof (A-H) judges 1.9+ clients as a version branch. Transactions (1.17+: pings) are answered at
 the start of a frame as on 1.8.9; keep-alives on the network thread up to 1.19.3. 1.19.4+ hold a keep-alive answer
 while the window has been frozen for 200 ms and send it in the first tick after, behind that frame's transaction
 answers, so PingSpoofA judges a 1.19.4+ client's overtaking keep-alive only when a flying packet came between the first

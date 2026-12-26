@@ -9,13 +9,29 @@ Release by release against Grim, ViaVersion's settings, ViaFabricPlus and the op
 
 ## Where it is in the code
 
-- Which checks judge a 1.9+ client, and that they only flag: `Punisher.VIA_FLAG_ONLY`, `Session.fullChecks()`.
+- Which checks judge a 1.9+ client: `CheckRegistry.attachVia`. What a flag does: `Punisher.stops`, `Punisher.mayBan`.
 - Version: PacketEvents, or the proxy (`ClientVersions`, `vv:proxy_details`; violations wait until it is known:
   `LateViaCombat`, `LateVersion`). Protocol numbers and facts: `Protocols`.
 - Ticks without a flying packet: `SkippedTicks`, `IdleSkips`. Held keys on 1.21.2+: `ViaInputTap`, in front of
   ViaVersion's decoder → `Session.clientInput`.
 - Sword blocking: `SwordBlocking`; attack charge: `AttackCharge`; block picking: `BlockPick`; block shapes for rays:
   `RayShapes`; blocks PredictionA and PhaseC/D judge on: `ModernBlocks`.
+
+## What a flag does (from 2026-12-26)
+
+The same as for a 1.8.9 client, by the same rule settings (`Rule.mitigation`, `docs/checks/punishment.md`): a setback
+(movement, Blink, Phase), hits cancelled for two seconds (combat checks), a TimerA tick dropped, a hit through a wall
+refused, the fall damage a NoFall skipped. `mitigation.newer-clients: false` goes back to flags only. Before, all but
+Reach, Hitbox and Misplace only flagged. Requires more testing with real 1.9+ clients. What still differs:
+
+- Auto-ban (off by default): only Reach, Hitbox, Misplace, Client and Crasher flags count (`Punisher.mayBan`).
+- A 1.9-1.21.1 client sends nothing in an idle tick, so at the moment an attack arrives its targets may be modelled some
+  ticks behind. `mitigation.cancel-impossible-hits` judges it on arrival only where every tick ends with a packet; a
+  hit beyond reach is otherwise judged with the client's next flying packet, and the hits after it are cancelled.
+- The CPS cap counts the clicks of a span without a flying packet for themselves, never together with the second before.
+- Nothing acts before a proxy has named the client's version (at most a few seconds after the join), nor on a modern
+  server (`docs/design/multi-server-version.md`).
+- KillAuraH and CriticalsC are not judged.
 
 ## Sources
 
@@ -293,8 +309,6 @@ idle ticks (1.9-1.21.1, 1.21.2+ before ViaVersion 5.13) are judged on what a ski
   an axis whose knockback can be fully explained by idle drift (below two thresholds after drag) is not judged. The
   ticks after (C, H, J) are judged only over proven-adjacent ticks. VelocityG ignores hits merged with an unproven
   gap. PredictionA judges the knockback for 1.9+ too (from #212, below).
-- Only flags: `punish()` skips Timer and Velocity for 1.9+ (no tick dropping, no ban); a setback only with
-  `mitigation.setback-newer-clients` (off, "Setbacks" below).
 
 - Knockback of 1.21.9+ clients is rounded as their packet rounds it before any check sees it (`LowPrecisionVelocity`,
   `PlayerContext.serverEntityVelocity`).
@@ -392,11 +406,9 @@ knockback moves the client past the threshold in the tick it takes it, so a refu
 still a miss.
 
 From 2026-12-22 the input rules (`docs/checks/input-rules.md`), GroundSpoofA/B and PhaseA-D
-judge 1.9+ too (below); KillAuraH and the NoFall debt still read 1.8.9 rules the branches do not have. Only flags: `Punisher.VIA_FLAG_ONLY` (no ban; a setback
-only with `mitigation.setback-newer-clients`).
+judge 1.9+ too (below); KillAuraH still reads 1.8.9 rules the branches do not have.
 
-Setbacks (#370; `mitigation.setback-newer-clients`, off): with the switch on, the checks that set a 1.8 client back do
-the same to 1.9-1.21 clients; everything else stays flag-only. What differs:
+Setbacks (#370): the checks that set a 1.8 client back do the same to 1.9+ clients. What differs:
 - The blocks a client holds were only followed on a real server for a session with `WallChecks` (1.8), so PredictionA,
   Speed, Fly, Phase and the drained Velocity checks never judged a 1.9+ client there: every block was unknown. The
   offline tests, which hand the blocks over themselves, did not show it. `OutboundBridge.followsBlocks` now also asks for
@@ -434,8 +446,7 @@ doors), a trapdoor field, an open trapdoor over a ladder and farmland: 0 failure
 joins known and unknown, 3,800-5,100 judged ticks touching them per release with the joins known (2,800-5,000
 unknown), and a client that walks through chests, doors and trapdoors is caught on 1.9, 1.12.2, 1.13, 1.16.2 and 1.21.5
 (93-152 failures per 4 seeds). Shapes per release: `ModernShapesTest`.
-No legit 1.9+ trace with blocks exists yet: until one has been replayed with 0 failures, PredictionA and
-VelocityD only flag 1.9+.
+Requires more testing with real 1.9+ clients.
 
 ### Liquids, swimming, cobwebs and slime (from 2026-12-22)
 
@@ -512,11 +523,11 @@ a corner every key ends alike). The 1.12.2 seed holding the jump key at a sneak 
 
 PhaseA-D judge 1.9+ with the release's lowest box (1.65 sneaking 1.9-1.12.2, 0.6 swimming/crawling from 1.13), both
 horizontal axis orders from 1.14, the release's move threshold as the left-out radius (and after idle ticks), and only
-the shapes `ModernBlocks` models; flag only, no glitch guard (`docs/checks/phase.md`).
+the shapes `ModernBlocks` models; no glitch guard (`docs/checks/phase.md`).
 
 ## NoSlow (from 2026-12-22)
 
-PredictionA's NoSlow rule (`docs/checks/input-rules.md`) judges every 1.9+ client, flag only. The slowdown is the same 0.2 on both inputs in every release (`LocalPlayer.aiStep`; 1.21.5+ `modifyInput`, with the same length for a
+PredictionA's NoSlow rule (`docs/checks/input-rules.md`) judges every 1.9+ client. The slowdown is the same 0.2 on both inputs in every release (`LocalPlayer.aiStep`; 1.21.5+ `modifyInput`, with the same length for a
 diagonal). The branches:
 
 | Rule | 1.8.9 | 1.9+ |
@@ -543,7 +554,7 @@ Facts (decompiled clients, ViaVersion source, cheat sources):
 - The real 1.21.9+ trace (a reach cheat) sends attack, swing, swing for every attack (0 attacks without one); 2,538 of
   its 2,821 spans and 511 of 527 attack ticks are proven one tick.
 
-Checks (version branches in `OrderCheck`, `UseCheck` and `RightClickCheck`, `TriggerCheck.version`, `AutoClickerChecks`; only flags, also
+Checks (version branches in `OrderCheck`, `UseCheck` and `RightClickCheck`, `TriggerCheck.version`, `AutoClickerChecks`; also
 with ViaVersion on the proxy through `LateViaCombat` and `LateViaKillAura`):
 
 - **KillAuraA**: the swing must come directly after the attack; a transaction answer may come between, any other packet
@@ -831,8 +842,7 @@ Facts (decompiled clients, the "Mouse turn" to "Clicks" rows above):
   picks with the yaw of the tick before, so its click in that tick still aims where the camera was.
 - No pick border: the crosshair hits a player within its own half width `(double) 0.3F` (1.8.9: 0.4 with the border).
 
-Checks (`KillAuraChecks.aimTick` with the tick gap, version branches, only flags; the Aim family is in
-`Punisher.viaFlagOnly`):
+Checks (`KillAuraChecks.aimTick` with the tick gap, version branches):
 
 - Windows "within N ticks" (combat, fight and attack windows of KillAuraD/G/M, AimH, M, P) count the most
   ticks a span may hold. Runs of consecutive ticks
@@ -897,7 +907,7 @@ Facts (decompiled 1.14.4, 1.15.2, 1.16.1, 1.21.4; ViaVersion source):
   that 1.8.9 zeroes), then falls 1.1767, 1.0247 and lands: the arc a tower follows. Jump Boost adds 0.1 a level
   in every release (1.20.5+ as the `JUMP_STRENGTH` attribute).
 
-Checks (version branches; only flags, also with ViaVersion on the proxy, where the instances attached as 1.8 follow
+Checks (version branches; also with ViaVersion on the proxy, where the instances attached as 1.8 follow
 the release by themselves, `LateVersion`):
 
 Skipped ticks count once (`tracking.SkipClock`, every block check below). `TickSpans.tickGap` says how many ticks one
@@ -971,7 +981,7 @@ items and block properties; ViaVersion source):
 - Entities take a block click or dig only when the pick ray enters their box first, with the release's border (0 from
   1.9); a 1.14+ viewer gives a sneaking player the 1.5-high crouching box.
 
-Checks (version branches; only flags, also with ViaVersion on the proxy, `LateVersion`):
+Checks (version branches; also with ViaVersion on the proxy, `LateVersion`):
 
 - **InteractA-D**: `version.BlockPick` as Scaffold (eye heights, look formula, pick rotation, move threshold, every eye
   and rotation tried). InteractB with the release's pick border and, for a 1.14+ viewer, a cover only where the
@@ -1063,7 +1073,7 @@ end, what a packet of several steps does, merging). `StatedStepsTest` holds them
 ## Lag families (from 2026-12-22)
 
 Backtrack (but E, which Reach/Hitbox judge with the hits), FakeLag, Blink, TickBase, PingSpoof, KnockbackDelay and
-LagScore judge 1.9+ clients as version branches, only flags (`Punisher.viaFlagOnly`). ViaVersion on this server:
+LagScore judge 1.9+ clients as version branches. ViaVersion on this server:
 `CheckRegistry.attach` registers them as for 1.8; on the proxy: the set attached as for 1.8 follows the release by
 itself and its reports count once the version is named (`LateVersion`).
 
@@ -1136,7 +1146,7 @@ Measured:
 The server knocks back with the yaw of the last flying packet before the attack. 1.9-1.10 aim with it too (the head
 yaw): A-C as for 1.8.9. 1.11+ aim with the yaw sent after the attack, so a hand's look-away-and-back hit sends a
 displacing client's yaws: A and B do not judge 1.11+, C judges the added angle (turns that are no whole mouse steps)
-where the attack's tick is proven one tick. C up to 1.12.2 (1.8.9's mouse); holds counted in ticks; only flags
+where the attack's tick is proven one tick. C up to 1.12.2 (1.8.9's mouse); holds counted in ticks
 (`docs/checks/knockback-displace.md`).
 
 ## Reach, Hitbox, Misplace (from 2026-12-22)
@@ -1161,7 +1171,7 @@ skipped. Measured in `docs/checks/reach-hitbox.md` ("1.9+ hit points and edges")
 ## Wall (from 2026-12-22)
 
 WallA to WallE judge every 1.9+ client with its release's outlines, joins, eye, pick border and boxes of sneaking
-players, only flags. Facts, the comparison with Mojang's code and the measurements: `docs/checks/wall.md`, "1.9+ clients".
+players. Facts, the comparison with Mojang's code and the measurements: `docs/checks/wall.md`, "1.9+ clients".
 
 - Outlines changed in 1.9 (a lone pane is a post, gates beside walls are lower, stairs have corners in the state,
   lily pad, cobblestone wall 14/16), 1.13 (voxel shapes: crosses instead of hulls, anvil, cactus, vines) and 1.14
@@ -1209,7 +1219,7 @@ ViaVersion 5.13's rewriters; `Protocols` names each one):
 - Sword blocking does not exist from 1.9 (ViaVersion's shield), and from 1.14 an item use does not stop sprinting
   (`itemUseStopsSprint`).
 
-Checks (version branches, only flags, also with ViaVersion on the proxy through `LateVersion`):
+Checks (version branches, also with ViaVersion on the proxy through `LateVersion`):
 
 - Unchanged on 1.9+: A, B, C, E, H, I, N, O, P, R, T, U, V.
 - **E**: ticks only the tick end may have sent are not counted (`tickEndAlone`).
@@ -1233,7 +1243,7 @@ PacketOrder (before: BadPacketsL 272 seeds, K 203, F 14, PacketOrderC 54); 300 v
 ## Inventory checks (from 2026-12-22)
 
 InventoryWalkA/B, ChestStealerA-C, RefillA/B, AutoPotB, C and FastBowB judge every 1.9+ client as
-version branches, only flags (`Punisher.viaFlagOnly`). Facts per release:
+version branches. Facts per release:
 
 - The own inventory: up to 1.11.2 the inventory key sends `C16 OPEN_INVENTORY_ACHIEVEMENT` right before it shows the
   screen (`Minecraft.processKeyBinds`, read from the 1.11.2 jar). 1.12 made the achievement an advancement and dropped
@@ -1303,7 +1313,7 @@ Read from `DeathScreen`, `LocalPlayer.aiStep`/`tick`, `ClientPacketListener`, `F
 
 ## Fireballs (from 2026-12-22, #363)
 
-AntiFireballA and B judge every 1.9+ client, only flags. `Fireballs.setVersion` picks the release's flight and packet
+AntiFireballA and B judge every 1.9+ client. `Fireballs.setVersion` picks the release's flight and packet
 rules; read in the decompiled 1.9.4, 1.12.2, 1.13.2, 1.14.4, 1.15.2, 1.16.1, 1.16.5, 1.17.1, 1.18.2, 1.19.4, 1.20.1,
 1.20.4, 1.20.6, 1.21.1, 1.21.3, 1.21.4, 1.21.5, 1.21.8, 1.21.10, 1.21.11, 26.1 and 26.4.1 clients:
 

@@ -301,9 +301,8 @@ class LiveLagTest {
     }
 
     /**
-     * 1.9+ clients through ViaVersion (scenario {@code vialag}), with {@code mitigation.setback-newer-clients} on (off by
-     * default): each release's walker, fighter pair and builder under each lag, and the movement cheats that gain way
-     * or height with their legit twins.
+     * 1.9+ clients through ViaVersion (scenario {@code vialag}): each release's walker, fighter pair and builder under
+     * each lag, and the movement cheats that gain way or height with their legit twins.
      */
     static List<Lagged> viaRoles() {
         List<Lagged> r = new ArrayList<>();
@@ -454,7 +453,7 @@ class LiveLagTest {
             if (via) {
                 server.via(cache);
             }
-            server.start(via ? "mitigation:\n  setback-newer-clients: true\n" : null);
+            server.start(null);
             for (Lagged role : roles) {
                 server.command("ac trace " + role.name);
             }

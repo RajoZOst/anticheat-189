@@ -54,11 +54,10 @@ checks cover the rotations themselves), and anything that requires seeing the cl
 cheats in a legit client send exactly the legit client's packets and are only caught by the behaviour checks.
 
 ## Version (ClientE, ClientF, `client-version.kick`)
-1.9+ clients through ViaVersion are judged by most checks with their own release's rules
-([`docs/CLIENT-1.9.md`](../CLIENT-1.9.md), `Punisher.VIA_FLAG_ONLY`), but only with alerts, except ReachA/B and
-HitboxA/B; 1.7 clients through ViaRewind get every check with 1.7.10's rules
-([`docs/CLIENT-1.7.md`](../CLIENT-1.7.md)). A cheat client with a built-in version switcher (ViaMCP in e.g. Rise,
-LiquidBounce and Raven forks) that joins as 1.9+ is therefore alerted on where a 1.8.9 client is stopped.
+1.9+ clients through ViaVersion are judged with their own release's rules ([`docs/CLIENT-1.9.md`](../CLIENT-1.9.md)) and
+stopped like a 1.8.9 client (from 2026-12-26; `mitigation.newer-clients: false` only flags them); 1.7 clients through
+ViaRewind get every check with 1.7.10's rules ([`docs/CLIENT-1.7.md`](../CLIENT-1.7.md)). So a cheat client with a
+built-in version switcher (ViaMCP in e.g. Rise, LiquidBounce and Raven forks) gains nothing by joining as 1.9+.
 - **ClientE** writes every such join to `violations.log`. No chat alert (from 2026-12-26) and no share in the cheat
   rating: a newer version is no sign of cheating.
 - **ClientF** catches the version switcher on Forge clients: Forge sends its own version in the mod list (10.12/10.13 =
