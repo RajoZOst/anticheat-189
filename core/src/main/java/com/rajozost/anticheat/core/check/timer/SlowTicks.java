@@ -2,6 +2,7 @@ package com.rajozost.anticheat.core.check.timer;
 
 import com.rajozost.anticheat.core.PlayerContext;
 import com.rajozost.anticheat.core.check.CheckSettings;
+import com.rajozost.anticheat.core.check.CheckType;
 import com.rajozost.anticheat.core.check.SubCheck;
 import com.rajozost.anticheat.core.latency.FreezeDip;
 import com.rajozost.anticheat.core.util.MinWindow;
@@ -23,7 +24,7 @@ import com.rajozost.anticheat.core.version.Protocols;
  * up ({@link #stretchEnds}).
  *
  * <p>After a gap that may be a freeze of over 1 s the vanilla timer runs slow for a while ({@link TimerDip}), and the
- * margin is the whole setting; otherwise a share of it ({@link #marginShare}).
+ * margin is the whole setting; otherwise a share of it ({@link #margin}).
  */
 final class SlowTicks {
 
@@ -39,8 +40,8 @@ final class SlowTicks {
     private static final double CALM_MARGIN_SHARE = 0.1D;
     /** The same while a gap is that recent, if the client's timer does not dip ({@link Protocols#steadyTimer}). */
     private static final double NO_DIP_MARGIN_SHARE = 1.0D / 3.0D;
-    /** Always for such a client that skips idle ticks: a frame is taken off each of its stretches instead. */
-    private static final double STRETCH_MARGIN_SHARE = 0.0D;
+    /** The setting nobody changed, ms. */
+    private static final double STANDARD_MARGIN = CheckType.TIMER_B.rule().settings.margin;
     /** Excess (ms) at which a failed tick gets the full weight of 2. */
     private static final double FULL_WEIGHT_AT_MS = 50.0D;
 
@@ -200,11 +201,15 @@ final class SlowTicks {
         return gap + Math.min(proven, most);
     }
 
-    private double marginShare(PlayerContext player, long nanos) {
-        if (!Protocols.steadyTimer(player.protocol())) {
-            return dip.over(nanos) ? CALM_MARGIN_SHARE : 1.0D;
+    /** The margin at this tick, for {@code setting} ms. */
+    private long margin(PlayerContext player, double setting, long nanos) {
+        boolean steady = Protocols.steadyTimer(player.protocol());
+        if (steady && player.skipsTicks()) {
+            // It needs none: a frame is taken off each of its stretches. What an owner adds to the standard counts.
+            return Math.round(Math.max(0.0D, setting - STANDARD_MARGIN) * 1e6 * NO_DIP_MARGIN_SHARE);
         }
-        return player.skipsTicks() ? STRETCH_MARGIN_SHARE : dip.over(nanos) ? CALM_MARGIN_SHARE : NO_DIP_MARGIN_SHARE;
+        double share = dip.over(nanos) ? CALM_MARGIN_SHARE : steady ? NO_DIP_MARGIN_SHARE : 1.0D;
+        return Math.round(setting * 1e6 * share);
     }
 
     private void judge(PlayerContext player, long nanos) {
@@ -218,7 +223,7 @@ final class SlowTicks {
         if (!s.enabled) {
             return;
         }
-        long margin = Math.round(s.margin * 1e6 * marginShare(player, nanos));
+        long margin = margin(player, s.margin, nanos);
         if (behind <= margin) {
             rule.pass(s);
             return;
