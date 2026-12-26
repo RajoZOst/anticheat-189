@@ -49,7 +49,8 @@ final class AlertText {
         return m.toString();
     }
 
-    private static String caution(Alerts.Flag f) {
+    /** What makes this flag less sure, or nothing. */
+    static String caution(Alerts.Flag f) {
         String lag = f.link == null || f.link == LinkQuality.State.STABLE ? ""
                 : " Their connection is unstable right now, so this is less sure.";
         return lag + (f.trust < UNSURE_PERCENT || f.severity == Severity.BORDER
