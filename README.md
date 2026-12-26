@@ -185,7 +185,8 @@ main sections:
 Defaults are as strict as the trace corpus allows with zero legit false positives. A new check only alerts and logs
 until it has been proven on live servers.
 
-Checks raise alerts and write `plugins/Cryon/violations.log`. Confirmed violations cancel hits or set the player
+Checks raise alerts and write `plugins/Cryon/violations.log`; with your own webhook in `alerts.discord-webhook` the flags
+also go to your Discord. Confirmed violations cancel hits or set the player
 back, and with `punishment.auto-ban` on a check's `ban-vl` runs the ban command
 ([`docs/checks/punishment.md`](docs/checks/punishment.md)). Anti-ESP: [`docs/checks/anti-esp.md`](docs/checks/anti-esp.md).
 
