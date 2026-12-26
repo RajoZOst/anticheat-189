@@ -106,6 +106,10 @@ public final class SwordWear {
         tags[slot] = tag;
     }
 
+    public boolean waiting() {
+        return waiting != NONE;
+    }
+
     /** Whether the waiting packet goes out now. */
     public boolean due(long nanos) {
         return waiting != NONE && (over || !using && nanos - since >= WAIT_NANOS);

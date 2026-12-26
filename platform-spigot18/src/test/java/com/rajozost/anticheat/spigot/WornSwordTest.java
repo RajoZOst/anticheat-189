@@ -132,6 +132,20 @@ class WornSwordTest {
         assertEquals(2, wire.sent.size());
     }
 
+    /** {@code /cryon reload} in the middle of a block. */
+    @Test
+    void turningItOffBringsWhatWaits() {
+        hit();
+        wire.slot(HAND, enchanted(4, "Blade"));
+        wire.block();
+        tick();
+        assertEquals(0, wire.sent.size());
+        enabled = false;
+        tick();
+        tick();
+        assertEquals("[" + packet(enchanted(4, "Blade")) + "]", wire.sent.toString());
+    }
+
     /** A proxy names the version after the join: the client compares the item, so no packet ends its block. */
     @Test
     void aNewerClientBehindAProxyIsToldAtOnce() {

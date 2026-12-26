@@ -104,9 +104,9 @@ final class WornSword implements PlayerContext.FlagListener, PlayerContext.Windo
         wear.rewritten();
     }
 
-    /** Behind a client tick: sends the packet if it waits for nothing any more. */
+    /** Behind a client tick: sends the packet if it waits for nothing any more, or the option was turned off meanwhile. */
     void send(long now) {
-        if (!wear.due(now)) {
+        if (!wear.waiting() || !wear.due(now) && enabled.getAsBoolean()) {
             return;
         }
         wear.sent();
