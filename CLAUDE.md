@@ -51,6 +51,8 @@ P/MainTick (main-tråd, én scheduler-opgave pr. tick, i rækkefølge, P/Paralle
 ```
 - `P/ViaInputTap`: Netty-handler lige foran ViaVersions `via-decoder` (kun Via på serveren, 1.21.2+): læser
   `PLAYER_INPUT` (taster), før Via smider den væk → `Session.clientInput`; ser to bytes pr. frame, sender alle videre.
+- `P/SentBytes`: første Netty-handler hos direkte forbundne spillere: tæller de bytes, socketen får, så `P/TcpQueueProbe` af
+  kernens tabel kan se, hvilke transaktioner klientens maskine har kvitteret for (BlinkG).
 - `C/ConnectionEvents`: pakke-kontrakten. `client*` = inbound, `server*` = outbound, `trace*` = kun til traces (`traceChunk` også til `Hangings`).
   Positioner i fixed-point (1/32; moderne servere: `serverEntitySpawn/Delta/Position`). `nanos` = `System.nanoTime()` ved læsning/skrivning. Alt, et check skal bruge,
   skal komme ind her (samme kontrakt optages og afspilles). Nye metoder: `default` + ny record i trace-formatet.

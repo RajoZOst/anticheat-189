@@ -60,8 +60,9 @@ recreated at boot, UDP from TCPShield's tunnel range allowed in, and the game po
 
 ## Both TCPShield products: the detour
 
-Traffic goes through TCPShield's network either way, so every round trip includes the detour to its edge. The
-Backtrack/FakeLag/Blink suite abstains above an 80 ms floor, so a long detour moves players out of judging sooner.
+Traffic goes through TCPShield's network either way, so every round trip includes the detour to its edge. Several
+Backtrack/FakeLag/Blink rules abstain above an 80 ms floor (BlinkG above 400 ms), so a long detour moves players out of
+judging sooner.
 `/ac net` shows the game ping per player.
 
 ## How to check a server

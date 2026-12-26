@@ -376,6 +376,9 @@ public final class Session {
         tcpKeys = keys;
     }
 
+    /** BlinkG: counts what this connection's socket is given ({@link TcpQueueProbe}), or null. */
+    volatile SentBytes sentBytes;
+
     /** {@code /ac net}: PingSpoofE's verdict on the player's game address at the join, or null. */
     private volatile PeerGuard.Verdict statusPath;
 

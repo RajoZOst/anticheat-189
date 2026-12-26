@@ -1,11 +1,13 @@
 package com.rajozost.anticheat.spigot;
 
 import com.github.retrooper.packetevents.netty.channel.ChannelHelper;
+import com.rajozost.anticheat.core.PlayerContext;
 import com.rajozost.anticheat.core.check.CheckType;
 import com.rajozost.anticheat.core.check.lag.LagChecks;
 import com.rajozost.anticheat.core.check.pingspoof.PingSpoofChecks;
 import com.rajozost.anticheat.core.latency.KernelRto;
 import com.rajozost.anticheat.core.perf.Perf;
+import io.netty.channel.Channel;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -24,13 +26,14 @@ import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.function.Consumer;
 
 /**
  * BlinkG's proof (Linux only): reads the kernel's TCP table ({@code /proc/net/tcp} and {@code tcp6}) while a player
- * has an own transaction unanswered for {@value #PENDING_MS} ms or more, and tells {@link LagChecks#kernelAcked} when
- * that player's socket has nothing left in its send queue (every byte the server wrote was acknowledged by the
- * client's kernel). A real downlink outage keeps the queue full; a client that holds what it received (Blink In)
- * has acknowledged it.
+ * has an own transaction unanswered for {@value PingSpoofChecks#PENDING_MS} ms or more, and tells
+ * {@link LagChecks#kernelAcked} which transactions the client's kernel has acknowledged: the bytes given to the player's
+ * socket ({@link SentBytes}) less those still in its send queue. A real downlink outage keeps them in the queue; a
+ * client that holds what it received (Blink In) has acknowledged it.
  *
  * <p>Only for players connected directly: not with {@code bungeecord: true} in spigot.yml, not from a loopback
  * address, not when the game address differs from the socket's (IP forwarding by a proxy), and not when
@@ -46,7 +49,6 @@ import java.util.Map;
  */
 final class TcpQueueProbe {
 
-    static final int PENDING_MS = 400;
     static final String FORWARDED_PATH = "IP forwarding (TCPShield/HAProxy in front): not measured";
     /**
      * Logged once per start when a player's socket belongs to a proxy that forwards the player's IP. Such a proxy
@@ -59,6 +61,8 @@ final class TcpQueueProbe {
             + " that does not terminate TCP (TCPShield Sentry Tunnel) or a direct connection keeps all of them."
             + " /cryon net shows it per player; see docs/NETWORK.md.";
     private static final long CLASSIFY_NANOS = 5_000_000_000L;
+    /** A transaction written less than this before the table was read may not have been at the socket yet. */
+    private static final long FLUSH_NANOS = 50_000_000L;
     private static final String[] TABLES = {"/proc/net/tcp", "/proc/net/tcp6"};
 
     private final JavaPlugin plugin;
@@ -110,14 +114,14 @@ final class TcpQueueProbe {
             plugin.getLogger().warning("BlinkG/PingSpoofC/PingSpoofD: local-network-test is on: private addresses and"
                     + " proxies are judged as direct connections. Test servers only.");
         }
-        classifier = Bukkit.getScheduler().runTaskTimer(plugin, MainTick.timed(Perf.Part.OTHER, this::classify), 20L, CLASSIFY_NANOS / 50_000_000L);
-        sampler = Bukkit.getScheduler().runTaskTimerAsynchronously(plugin, this::sample, 2L, 2L);
         try {
             rtoMinNanos = KernelRto.rtoMinNanos(new String(Files.readAllBytes(
                     Paths.get("/proc/sys/net/ipv4/tcp_rto_min_us")), StandardCharsets.US_ASCII));
         } catch (IOException | RuntimeException e) {
             rtoMinNanos = KernelRto.DEFAULT_RTO_MIN_NANOS; // before Linux 6.11: the built-in 200 ms
         }
+        classifier = Bukkit.getScheduler().runTaskTimer(plugin, MainTick.timed(Perf.Part.OTHER, this::classify), 20L, CLASSIFY_NANOS / 50_000_000L);
+        sampler = Bukkit.getScheduler().runTaskTimerAsynchronously(plugin, this::sample, 2L, 2L);
         plugin.getLogger().info(String.format(Locale.ROOT, "PingSpoofC: reading the clients' TCP round trip from %s (RTO minus"
                 + " %.0f ms)", TABLES[0], rtoMinNanos / 1e6));
         rttSampler = Bukkit.getScheduler().runTaskTimerAsynchronously(plugin, this::sampleRtt, 20L, 20L);
@@ -135,6 +139,20 @@ final class TcpQueueProbe {
         }
         if (guard != null) {
             guardFile.saveNow(guard);
+        }
+        for (Session session : sessions.all()) {
+            onEventLoop(session, SentBytes::remove);
+        }
+    }
+
+    private static void onEventLoop(Session session, Consumer<Channel> task) {
+        Object channel = session.user().getChannel();
+        if (channel instanceof Channel) {
+            try {
+                ((Channel) channel).eventLoop().execute(() -> task.accept((Channel) channel));
+            } catch (RuntimeException e) {
+                // The event loop is shutting down (the server stops): the connection goes with it.
+            }
         }
     }
 
@@ -237,6 +255,7 @@ final class TcpQueueProbe {
                 sharedNow.merge(raw.getAddress(), 1, Integer::sum);
             }
         }
+        boolean blink = checks.rules().config().get(CheckType.BLINK_G).enabled;
         int forwardedNow = 0;
         for (Session session : sessions.all()) {
             InetSocketAddress raw = socketAddress(session);
@@ -262,6 +281,9 @@ final class TcpQueueProbe {
                     keys = keys(raw);
                     path = PeerGuard.Verdict.OWN.text + ": the kernel is measured from " + TABLES[0];
                 }
+            }
+            if (keys != null && blink && session.sentBytes == null) {
+                onEventLoop(session, ch -> session.sentBytes = SentBytes.add(ch, session.context().latency()));
             }
             session.setTcpKeys(keys);
             session.setNetPath(path);
@@ -302,9 +324,22 @@ final class TcpQueueProbe {
         return String.format(Locale.ROOT, "%02X%02X%02X%02X", b[at + 3] & 0xFF, b[at + 2] & 0xFF, b[at + 1] & 0xFF, b[at] & 0xFF);
     }
 
+    /** A player with a transaction pending, and the bytes its socket had been given before the table was read. */
+    private static final class Asked {
+        final Session session;
+        final SentBytes bytes;
+        final long written;
+
+        Asked(Session session) {
+            this.session = session;
+            this.bytes = session.sentBytes;
+            this.written = bytes == null ? -1L : bytes.written();
+        }
+    }
+
     /**
-     * Async: reads the table while some directly connected player has a transaction pending long enough (BlinkG:
-     * {@value #PENDING_MS} ms, PingSpoofD: {@link PingSpoofChecks#D_PENDING_MS} ms).
+     * Async: reads the table while some directly connected player has a transaction pending for
+     * {@value PingSpoofChecks#PENDING_MS} ms or more (BlinkG, PingSpoofD).
      */
     private void sample() {
         boolean blink = checks.rules().config().get(CheckType.BLINK_G).enabled;
@@ -313,16 +348,16 @@ final class TcpQueueProbe {
             return;
         }
         long now = System.nanoTime();
-        long min = (hold ? PingSpoofChecks.PENDING_MS : PENDING_MS) * 1_000_000L;
-        Map<String, Session> wanted = new HashMap<>();
+        Map<String, Asked> wanted = new HashMap<>();
         for (Session session : sessions.all()) {
             String[] keys = session.tcpKeys();
             if (keys == null || (session.check(LagChecks.class) == null && session.check(PingSpoofChecks.class) == null)
-                    || session.context().latency().oldestPendingAgeNanos(now) < min) {
+                    || session.context().latency().oldestPendingAgeNanos(now) < PingSpoofChecks.PENDING_MS * 1_000_000L) {
                 continue;
             }
+            Asked asked = new Asked(session);
             for (String key : keys) {
-                wanted.put(key, session);
+                wanted.put(key, asked);
             }
         }
         if (wanted.isEmpty()) {
@@ -335,23 +370,14 @@ final class TcpQueueProbe {
                 String line;
                 while ((line = in.readLine()) != null) {
                     String[] f = line.trim().split("\\s+", 6);
-                    if (f.length < 5 || !"01".equals(f[3]) || !f[4].startsWith("00000000:")) {
+                    if (f.length < 5 || !"01".equals(f[3])) {
                         continue;
                     }
-                    Session session = wanted.get(f[2]);
-                    if (session != null) {
-                        LagChecks lag = blink ? session.check(LagChecks.class) : null;
-                        PingSpoofChecks pingSpoof = hold ? session.check(PingSpoofChecks.class) : null;
-                        // PingSpoofD: the queue was empty when read, which is now (later than sampled).
-                        long read = System.nanoTime();
-                        ChannelHelper.runInEventLoop(session.user().getChannel(), () -> {
-                            if (lag != null) {
-                                lag.kernelAcked(session.context(), sampled);
-                            }
-                            if (pingSpoof != null) {
-                                pingSpoof.kernelAcked(session.context(), read, read);
-                            }
-                        });
+                    Asked asked = wanted.get(f[2]);
+                    if (asked != null) {
+                        long ticks = KernelRto.rtoTicks(line.trim().split("\\s+"));
+                        tell(asked, unacknowledged(f[4]), ticks < 0L ? KernelRto.UNKNOWN
+                                : KernelRto.srttUpperNanos(ticks, rtoMinNanos), sampled, blink, hold);
                     }
                 }
             } catch (IOException | RuntimeException e) {
@@ -361,5 +387,35 @@ final class TcpQueueProbe {
                 }
             }
         }
+    }
+
+    /** The send queue of a row's {@code tx_queue:rx_queue} column: bytes given to the socket and not acknowledged. */
+    static long unacknowledged(String queues) {
+        return Long.parseLong(queues.substring(0, queues.indexOf(':')), 16);
+    }
+
+    /** {@code queued}: what was left unacknowledged when read, which is now (later than {@code sampled}). */
+    private static void tell(Asked asked, long queued, long roundTrip, long sampled, boolean blink, boolean hold) {
+        boolean everything = queued == 0L;
+        if (!everything && asked.written < 0L) {
+            return;
+        }
+        Session session = asked.session;
+        LagChecks lag = blink ? session.check(LagChecks.class) : null;
+        PingSpoofChecks pingSpoof = hold && everything ? session.check(PingSpoofChecks.class) : null;
+        long read = System.nanoTime();
+        ChannelHelper.runInEventLoop(session.user().getChannel(), () -> {
+            PlayerContext player = session.context();
+            if (lag != null) {
+                long sequence = asked.written < 0L ? -1L : asked.bytes.sequenceWithin(asked.written - queued);
+                if (everything) {
+                    sequence = Math.max(sequence, player.latency().sequenceSentBy(sampled - FLUSH_NANOS));
+                }
+                lag.kernelAcked(player, sequence, everything, roundTrip, System.nanoTime());
+            }
+            if (pingSpoof != null) {
+                pingSpoof.kernelAcked(player, read, read);
+            }
+        });
     }
 }

@@ -107,6 +107,7 @@ public final class LagChecks extends CheckFamily implements PlayerContext.TickLi
         stalls.onTick(player, nanos, floor);
         blinks.onTick(player, nanos, floor);
         overtaken.onTick(nanos);
+        unread.onTick(player, nanos, floor);
         if (line.lastFlying >= 0 && LagLine.judged(floor)) {
             long gap = nanos - line.lastFlying;
             // A client that skips idle ticks shows nothing of a hold over a gap longer than a smooth one (an idle
@@ -133,11 +134,15 @@ public final class LagChecks extends CheckFamily implements PlayerContext.TickLi
     }
 
     /**
-     * BlinkG: the server's send queue to this client was empty at {@code nanos} (every byte written was acknowledged by
-     * the client's kernel). Call on the player's network thread. O(1), no allocation.
+     * BlinkG: by {@code nanos} the kernel of the machine at the other end had acknowledged every own transaction up to
+     * {@code sequence}. Call on the player's network thread with that thread's time. O(1), no allocation.
+     *
+     * @param everything nothing written was left unacknowledged
+     * @param roundTrip  the kernel's own round trip to that machine, an upper bound
+     *                   ({@link com.rajozost.anticheat.core.latency.KernelRto}), or below 0 if it is not known
      */
-    public void kernelAcked(PlayerContext player, long nanos) {
-        unread.kernelAcked(player, nanos);
+    public void kernelAcked(PlayerContext player, long sequence, boolean everything, long roundTrip, long nanos) {
+        unread.kernelAcked(player, sequence, everything, roundTrip, nanos);
     }
 
     /**
