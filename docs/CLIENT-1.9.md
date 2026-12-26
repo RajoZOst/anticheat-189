@@ -1095,6 +1095,10 @@ Rules:
   frame, and a frozen one answers nothing. How long its frames are is read from its ticks' arrival (a gap of two ticks
   counts only when the next one follows at once, otherwise a tick was left out), and from its answers' when it is too
   still to send enough of them.
+- BacktrackE counts the holds of a client that skips idle ticks from the age of its oldest unanswered transaction at
+  each of its flying packets and attacks, and, while calm, at each answer (#469).
+- BacktrackF's second rule reads from the ticks a client does send (its attacks are ticks too) whether its frames are
+  long enough to run an idle tick each: then an answer that comes a frame late is no hold (#469).
 - Mobs are tracked with the release's boxes ("Other entities"): hits on them are judged by Reach and Hitbox, and a
   fight with a mob is a fight for every check above, as on 1.8.9.
 - PingSpoofA for 1.19.4+: a keep-alive answered after a later transaction counts only when a flying packet came between

@@ -1,5 +1,6 @@
 package com.rajozost.anticheat.core.check.prediction;
 
+import com.rajozost.anticheat.core.check.SubCheck;
 import com.rajozost.anticheat.core.movement.ClientTick;
 import com.rajozost.anticheat.core.movement.InputRule;
 
@@ -54,6 +55,8 @@ final class TickQueue {
      * of one that still loads the world and takes no knockback yet.
      */
     static final int FORGET = 1 << 20;
+    /** The first tick after that naming: the rules judged those before it as another release's ({@link SubCheck}). */
+    static final int NAMED = 1 << 7;
     /** The client surely uses its item in this tick (see {@link HeldUse#tick}). */
     static final int ITEM_SURE = 1 << 14;
     /** A proven window was on the client's screen for the whole tick (as InventoryWalkB decides it). */

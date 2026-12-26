@@ -1,5 +1,6 @@
 package com.rajozost.anticheat.core.check.prediction;
 
+import com.rajozost.anticheat.core.check.SubCheck;
 import com.rajozost.anticheat.core.latency.LatencyTracker;
 import com.rajozost.anticheat.core.movement.ClientFlight;
 import com.rajozost.anticheat.core.movement.ClientTick;
@@ -80,6 +81,9 @@ final class TickReader {
         t.pending = (flags & TickQueue.TELEPORT_PENDING) != 0;
         if ((flags & TickQueue.FORGET) != 0) {
             checks.predictor.forget();
+        }
+        if ((flags & TickQueue.NAMED) != 0) {
+            checks.rules(SubCheck::forget);
         }
         t.protocol = world.protocol();
         t.ghosts = ring.ghosts[i] & 0xFF;
