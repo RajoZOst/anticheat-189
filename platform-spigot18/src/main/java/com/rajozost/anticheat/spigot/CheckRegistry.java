@@ -229,7 +229,7 @@ final class CheckRegistry {
         // attack is judged; 1.21.2+ end every tick with one when ViaVersion 5.13+ turns CLIENT_TICK_END into
         // one, as 1.8 does (PlayerContext.clientTickEnd).
         // Timer and Velocity judge every 1.9+ client as version branches of the same checks (their release's
-        // motion cutoff, axis order and edge rule; ticks it may have skipped: TickGaps), only flags (punish).
+        // motion cutoff, axis order and edge rule; ticks it may have skipped: TickGaps).
         // So does PredictionA (also for knockback): the release's movement code tick by tick.
         // So do KillAura (A: the attack-then-swing order; B and I on spans proven one tick, I with the release's
         // pick; the aim checks D, G, M and Aim with the release's eye heights, hitbox and tick gaps),
@@ -248,7 +248,8 @@ final class CheckRegistry {
         // The lag families judge every 1.9+ client as version branches (docs/CLIENT-1.9.md, "Lag"): answers come
         // at the start of a frame as on 1.8.9; ticks the client skipped and ViaVersion's idle packets are not
         // taken for stalls, bursts or slowed ticks; 1.19.4+ keep-alive answers held behind a frozen window are not
-        // taken for PingSpoof. In the same order as for a 1.8 client below. Only flags (punish).
+        // taken for PingSpoof. In the same order as for a 1.8 client below.
+        // They stop it as they stop a 1.8 client (Punisher.stops).
         CombatChecks checks = session.keepModernCombat(session.keep(new CombatChecks(cfg, sink)));
         if (session.protocol() == Protocols.UNKNOWN) {
             // No release's rules to follow: the version branches below would take it for 1.8.
@@ -270,7 +271,7 @@ final class CheckRegistry {
         session.register(new KnockbackDelayChecks(cfg, sink));
         // PredictionA with the release's movement code (PlayerPhysics version branches, the blocks it
         // models: ModernBlocks; idle ticks the client skipped are tried), drained by WallService, and with it
-        // its input rules (InputRule), GroundSpoofA/B by the release's rules. Only flags (no NoFall debt).
+        // its input rules (InputRule), GroundSpoofA/B by the release's rules, and the NoFall debt: the server's own.
         // The version is the login's here, so this server's ViaVersion translates: its block settings apply.
         // PhaseA-D with the release's lowest box, axis order, move threshold and shapes (no glitch guard), drained
         // first, so a move Phase fails is Phase's alert.
@@ -282,6 +283,7 @@ final class CheckRegistry {
         PredictionChecks modernPrediction = new PredictionChecks(cfg, sink, via);
         modernPrediction.setVia(viaBlocks);
         modernPrediction.setMoveOwner(modernPhase);
+        modernPrediction.setFallDebt(fallDebt(session));
         session.register(modernPrediction);
         // CriticalsD: the ticks the release may skip (CriticalsChecks).
         session.register(new CriticalsChecks(cfg, sink));
@@ -293,8 +295,9 @@ final class CheckRegistry {
         // KillAuraE and J: an item use counts from the packet that proves it (SureUse), like PredictionA's.
         session.register(new KillAuraChecks(cfg, sink, session.camera(), via));
         session.register(new LagChecks(cfg, sink));
+        session.context().addTickListener(session.setback::trackTick);
         // WallA to WallE with the release's eye, look and pick border (AttackResult), its outlines of the blocks that
-        // are not full cubes (RayShapes, by WallService's view) and its boxes of sneaking players. Only flags.
+        // are not full cubes (RayShapes, by WallService's view) and its boxes of sneaking players.
         session.register(new WallChecks(cfg, sink, session.camera()));
         session.register(new EntityWallChecks(cfg, sink, session.camera(),
                 obstacles.view(session)));
@@ -350,9 +353,8 @@ final class CheckRegistry {
     private PredictionChecks.FallDebt fallDebt(Session session) {
         UUID owner = session.context().uuid();
         return (damage, fallen, jumpBoost) -> {
-            if (session.versionPending() || !session.fullChecks()
-                    || !rules.punishments().mitigate(CheckType.GROUNDSPOOF_A)) {
-                return; // a 1.9+ client the proxy named after the join: only flags
+            if (!service.punisher().stops(session) || !rules.punishments().mitigate(CheckType.GROUNDSPOOF_A)) {
+                return;
             }
             Player player = Bukkit.getPlayer(owner);
             if (player == null || !player.isOnline()) {
@@ -372,7 +374,7 @@ final class CheckRegistry {
 
     /**
      * A modern server ({@code docs/design/multi-server-version.md}): the checks whose rules and facts its bridges have so
-     * far. They only flag ({@link Punisher#viaFlagOnly}).
+     * far. They only flag ({@link Punisher#stops}).
      */
     static void attachModern(Session session, Supplier<CheckConfig> cfg, ViolationSink sink) {
         // Every tick of a 1.21.2+ client is seen (CLIENT_TICK_END), and as long as the server's /tick makes it.

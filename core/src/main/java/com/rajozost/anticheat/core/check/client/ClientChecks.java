@@ -52,8 +52,7 @@ public final class ClientChecks extends CheckFamily implements PlayerContext.Tic
     /** EnumPlayerModelParts in 1.8.9 has seven parts (bits 0-6). */
     static final int SKIN_PARTS = 0x7F;
     // How ClientE describes the version and what judges it, unless onVersion says it.
-    private static final String VIA_HOW = "through ViaVersion: judged by its own version's rules, alerts only"
-            + " except Reach and Hitbox";
+    private static final String VIA_HOW = "through ViaVersion: judged by its own version's rules";
     private static final String UNKNOWN_HOW = "through ViaVersion: only ReachA/B and HitboxA/B judge this client";
 
     private final Supplier<ClientRules> rules;

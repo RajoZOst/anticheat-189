@@ -153,8 +153,8 @@ public final class LagChecks extends CheckFamily implements PlayerContext.TickLi
      * or more while the connection was proven to work, or the burst that ends such a silence. A client that froze sends
      * no attacks, so only Blink (or the first click after a long freeze) loses a hit. Never a flag on its own.
      */
-    public boolean heldHit(long nanos) {
-        return blinks.heldHit(nanos);
+    public boolean heldHit(PlayerContext player, long nanos) {
+        return blinks.heldHit(player, nanos);
     }
 
     /**

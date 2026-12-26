@@ -77,7 +77,7 @@ its own silences seldom end that way (the 1 in 6,960 above). Alerts only (ban-vl
 
 ## 1.9+ clients (from 2026-12-22)
 
-The server is 1.8, so its hurt resistance and the module are the same. Only flags. What differs:
+The server is 1.8, so its hurt resistance and the module are the same. What differs:
 
 - **On time is tick 10-11, not 10-12.** A 1.9 sword is fully charged after 20 / 1.6 = 12.5 ticks. ViaVersion's attack speed
   removes the wait, but a hand that learned the rhythm keeps it, and half of its hits come in tick 12: simulated at

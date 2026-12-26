@@ -59,8 +59,6 @@ skipped; the translator's idle filler between them is not taken for a tick.
   each rotation, starting from "no key" when the player mounts or the passengers are sent again. So the keys count
   from the first `C0C` of the ride with one down, and are forgotten when the jump key goes up without a jump packet.
 
-Flags only (`Punisher.VIA_FLAG_ONLY`).
-
 ## Results
 
 - Unit test (`HorseJumpChecksTest`): a vanilla client model over 20 000 random riding ticks, with dismounts, 0 failures;

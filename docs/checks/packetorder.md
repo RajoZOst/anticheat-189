@@ -171,7 +171,7 @@ Source: GrimAC's PacketOrderA (idea only, no code copied).
 
 ## 1.9+ clients (from 2026-12-22)
 
-Version branches, flags only (`docs/CLIENT-1.9.md`, "BadPackets and PacketOrder"): a 1.9-1.21.1 client sends nothing in
+Version branches (`docs/CLIENT-1.9.md`, "BadPackets and PacketOrder"): a 1.9-1.21.1 client sends nothing in
 an idle tick, so A and C are judged only on spans proven one tick (`TickSpans`); B is not judged in a tick
 in which ViaVersion's `cancel-swing-in-inventory` (1.16+) may have dropped the swing (a window the server opened was
 open in its view). `PacketOrderVersionTest`; 300 fuzzer version seeds without a flag.

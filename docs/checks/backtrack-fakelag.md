@@ -1794,7 +1794,7 @@ server network path remain important controls. No incoming Backtrack or Timer ch
 ## 1.9+ clients (2026-12-22)
 
 Every check here but BacktrackE (judged with the hits, `docs/checks/reach-hitbox.md`) judges 1.9+ clients as a
-version branch, only flags. A 1.9-1.21.1 client sends no flying packet in an idle tick and ViaVersion may fill them
+version branch. A 1.9-1.21.1 client sends no flying packet in an idle tick and ViaVersion may fill them
 with its own idle packet: that packet is no tick for any of these checks or the silence probes, a FakeLagA stall
 needs a burst of at least two ticks, BacktrackA counts fight and calm time only over spans without a gap above
 110 ms, and for BacktrackA-C and G an answer shows as well as a tick that the client runs. Rules, facts and the simulated

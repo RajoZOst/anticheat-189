@@ -248,6 +248,10 @@ class CorpusTest {
 
         void summary(String line);
 
+        /** Attacks the plugin would have refused. */
+        default void refusedHits(int atArrival, int lagged, int held, long walls) {
+        }
+
         /**
          * The client's protocol. A 1.9+ client (ViaVersion) is wired as {@code CheckRegistry.attach} wires one: its
          * combat without the edge interpretations and without mobs, and only the checks registered for it count
@@ -264,8 +268,8 @@ class CorpusTest {
 
     /**
      * The checks {@code CheckRegistry.attach} registers for a 1.9+ client (ViaVersion): its version branches
-     * ({@code Punisher.VIA_FLAG_ONLY}) next to Reach, Hitbox, Misplace, Client and Crasher. Keep in step with that
-     * method; what a class does not judge for the version (CriticalsC, InventoryWalkD from 1.13) it leaves out itself.
+     * next to Reach, Hitbox, Misplace, Client and Crasher. Keep in step with that method; what a class does not judge
+     * for the version (CriticalsC, InventoryWalkD from 1.13) it leaves out itself.
      */
     static boolean registeredForVia(CheckType t) {
         switch (t.family()) {
@@ -432,6 +436,7 @@ class CorpusTest {
         int[] cancelled = new int[1];
         int[] laggedHits = new int[1];
         int[] stalledHits = new int[1];
+        int[] heldHits = new int[1];
         HitValidator validator = new HitValidator(cfg);
         boolean[] stateKnown = new boolean[1];
         try (InputStream in = new BufferedInputStream(source.open())) {
@@ -625,11 +630,14 @@ class CorpusTest {
                 public void clientAttack(long nanos, int entityId) {
                     super.clientAttack(nanos, entityId);
                     // Runs right after the context saw the attack: would the plugin have cancelled it?
-                    if (ctx.lastAttackPointExcess() > 0) {
+                    if (ctx.lastAttackPointExcess() > 0 && !ctx.skipsTicks()) {
                         cancelled[0]++;
                     }
                     if (lag.laggedHit(ctx, nanos)) {
                         laggedHits[0]++;
+                    }
+                    if (lag.heldHit(ctx, nanos)) {
+                        heldHits[0]++;
                     }
                     if (ctx.answersStalled(nanos)) {
                         stalledHits[0]++;
@@ -667,7 +675,7 @@ class CorpusTest {
         summary.append(String.format("; blocks recorded: %d judged WallA, %d WallD; wall gate %d hits, refused wall %d, aim %d",
                 walls.judged(CheckType.WALL_A), walls.judged(CheckType.WALL_D), wallGate[0], wallGate[1], wallGate[2]));
         summary.append("; cancelled at arrival ").append(cancelled[0]).append(", lagged hits ").append(laggedHits[0])
-                .append(", stalled hits ").append(stalledHits[0]);
+                .append(", stalled hits ").append(stalledHits[0]).append(", held hits ").append(heldHits[0]);
         summary.append(", validated hits refused reach ").append(validator.refusedReach()).append(" hitbox ")
                 .append(validator.refusedHitbox()).append(" backtrack ").append(validator.refusedBacktrack());
         summary.append(firstAlertAt[0] < 0 ? "; no alert" : "; first alert at attack " + firstAlertAt[0]
@@ -677,6 +685,7 @@ class CorpusTest {
                 maxTrust[0] * 100.0D, fastest[1], fastest[0]));
         summary.append("; strictness step max ").append(maxStep[0]).append('/').append(AdaptiveStrictness.STEPS);
         if (probe != null) {
+            probe.refusedHits(cancelled[0], laggedHits[0], heldHits[0], wallGate[1] + wallGate[2]);
             probe.summary(summary.toString());
             return;
         }

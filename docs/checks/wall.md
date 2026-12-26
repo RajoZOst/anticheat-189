@@ -5,7 +5,7 @@ its mouse-over picks an entity only if the look ray reaches it before any block 
 `docs/reference/client-1.8.9.md`). WallA fails an attack when a wall of full opaque blocks hides the whole target from
 every point the attacker's eyes could have been at. **A legitimate failure is a model bug and becomes a regression
 test, never a reason to raise a threshold.** Nothing is punished yet (alerts only). 1.9+ clients are judged by the same
-proofs with their release's facts ("1.9+ clients" at the end, 2026-12-22); the hit gate is for 1.8.x clients only.
+proofs with their release's facts ("1.9+ clients" at the end, 2026-12-22); the hit gate refuses their hits too (from 2026-12-26).
 
 | Check | Fails when | Judged per | Magnitude |
 |---|---|---|---|
@@ -485,7 +485,7 @@ Flag and log only.
 
 # 1.9+ clients (2026-12-22, #261)
 
-WallA to WallE judge every 1.9+ client as version branches of the same proofs, only flags (`Punisher.viaFlagOnly`).
+WallA to WallE judge every 1.9+ client as version branches of the same proofs.
 A 1.9+ client picks by the same rule: the block trace first, then the nearest entity before it. What differs, per
 release (decompiled clients; `RayShapes.*(..., protocol)`, `AttackResult`, `Protocols`):
 

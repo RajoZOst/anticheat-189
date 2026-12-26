@@ -45,6 +45,11 @@ final class BlinkStalls {
     static final int LONG_SILENCE_ANSWERS = 8;
     /** Attacks arriving after this much proven silence, or in the burst after it, were held back (hit cancelling). */
     static final int HELD_HIT_LEAD_MS = 150;
+    /**
+     * A client that skips idle ticks writes none while it stands still, but its position at least every 20th
+     * ({@code LocalPlayer.sendPosition}'s reminder): only a silence longer than that is one.
+     */
+    static final int IDLE_SPAN_MS = 1050;
 
     private final SubCheck proven;
     private final SubCheck longSilence;
@@ -119,12 +124,13 @@ final class BlinkStalls {
     }
 
     /** See {@link LagChecks#heldHit}. */
-    boolean heldHit(long nanos) {
+    boolean heldHit(PlayerContext player, long nanos) {
         if (line.lastFlying < 0) {
             return false;
         }
-        return proofSent >= 0 && proofSent - line.lastFlying >= HELD_HIT_LEAD_MS * MS
-                || reading && stall.proofSent - stall.start >= HELD_HIT_LEAD_MS * MS
+        long lead = (HELD_HIT_LEAD_MS + (player.skipsTicks() ? IDLE_SPAN_MS : 0)) * MS;
+        return proofSent >= 0 && proofSent - line.lastFlying >= lead
+                || reading && stall.proofSent - stall.start >= lead
                 && nanos - line.lastFlying <= BURST_NANOS;
     }
 

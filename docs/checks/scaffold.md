@@ -35,7 +35,7 @@ accurate sine, each exactly (since 2026-11-19; before, Fast Math could fail Scaf
 
 ## 1.9+ clients (2026-12-22, #303)
 
-Judged as version branches of the same model, only flags (`docs/CLIENT-1.9.md`, Scaffold, Tower and FastPlace):
+Judged as version branches of the same model (`docs/CLIENT-1.9.md`, Scaffold, Tower and FastPlace):
 `version.BlockPick` gives the release's eye heights (1.27 crouching from 1.14, 0.4 swimming from 1.13), look formula,
 pick yaw (head yaw up to 1.10, the current yaw from 1.11, from 1.21.11 also the previous one: the item pick) and move
 threshold; a client that skips idle ticks never has an exact eye and may have picked with the previous tick's rotation,

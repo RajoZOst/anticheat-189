@@ -22,11 +22,13 @@ final class HitMitigation {
     private final JavaPlugin plugin;
     private final RuleSettings rules;
     private final ServerSettings settings;
+    private final Punisher punisher;
 
-    HitMitigation(JavaPlugin plugin, RuleSettings rules, ServerSettings settings) {
+    HitMitigation(JavaPlugin plugin, RuleSettings rules, ServerSettings settings, Punisher punisher) {
         this.plugin = plugin;
         this.rules = rules;
         this.settings = settings;
+        this.punisher = punisher;
     }
 
     /**
@@ -39,6 +41,9 @@ final class HitMitigation {
         if (settings.cpsCap() && overCpsCap(session, now)) {
             return true;
         }
+        if (!punisher.stops(session)) {
+            return false;
+        }
         if (settings.cancelHits() && session.penalties.hitsCancelled(now)) {
             session.penalties.countMitigatedAttack();
             return true;
@@ -50,7 +55,7 @@ final class HitMitigation {
         if (!settings.cancelImpossibleHits()) {
             return false;
         }
-        if (lag != null && judges(session, CheckType.BLINK_B) && lag.heldHit(now)) {
+        if (lag != null && judges(session, CheckType.BLINK_B) && lag.heldHit(session.context(), now)) {
             return true;
         }
         if (lag != null && judges(session, CheckType.BLINK_G)
@@ -59,8 +64,9 @@ final class HitMitigation {
             // chose to stop updating. Off by default: BlinkG only flags until real traces have proven it.
             return true;
         }
-        if (session.check(CombatChecks.class) == null || !session.fullChecks()) {
-            // At arrival a Via client's targets may be modelled ticks behind (skipped idle ticks); only flag those.
+        if (session.check(CombatChecks.class) == null || session.context().skipsTicks()) {
+            // At arrival the targets of a client that skips idle ticks may be modelled ticks behind: such a hit is only
+            // judged at its next flying packet, and the hits after a confirmed one are cancelled above.
             return false;
         }
         CheckSettings reachB = rules.config().get(CheckType.REACH_B);
@@ -75,7 +81,7 @@ final class HitMitigation {
     /**
      * CPS cap: true if this attack is a click beyond {@link ServerSettings#cpsCapLimit()} in the last second of client time
      * ({@link AutoClickerChecks#clicksLastSecond}; 1.8.9 sends the swing before the attack, so the click is counted).
-     * The player is told at most every {@link #CPS_MESSAGE_NANOS}. Native 1.8 clients only (no click count otherwise).
+     * The player is told at most every {@link #CPS_MESSAGE_NANOS}. A rule of the server, so for every client.
      */
     private boolean overCpsCap(Session session, long now) {
         AutoClickerChecks clicker = session.check(AutoClickerChecks.class);
@@ -84,7 +90,7 @@ final class HitMitigation {
         }
         PlayerContext context = session.context();
         int limit = settings.cpsCapLimit();
-        if (clicker.clicksLastSecond(Math.max(context.clicks().clicksThisTick(),
+        if (clicker.clicksLastSecond(context, Math.max(context.clicks().clicksThisTick(),
                 context.clicks().attacksThisTick())) <= limit) {
             return false;
         }

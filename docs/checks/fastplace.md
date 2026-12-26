@@ -46,7 +46,7 @@ Clients that skip idle ticks (1.9-1.21.1, 1.21.2+ without ViaVersion's tick end)
 between two flying packets: another target in one span takes a skipped tick, and an interval too short for vanilla takes
 one if that makes it long enough. A skipped tick is taken once (`SkipClock`, `docs/CLIENT-1.9.md`), and a click no tick is
 left for fails. Before the version branches, a 1.9 client holding the button while standing still
-failed FastPlaceB (two targets "in one tick") and FastPlaceC (a 4-tick cadence counted as 2). Only flags.
+failed FastPlaceB (two targets "in one tick") and FastPlaceC (a 4-tick cadence counted as 2).
 
 ## Measured
 

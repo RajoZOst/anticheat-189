@@ -77,7 +77,7 @@ public final class CheckService implements ViolationSink {
         this.alts = new AltService(plugin, this);
         this.bans = new BanService(plugin, this);
         this.punisher = new Punisher(rules, settings, bans);
-        this.hits = new HitMitigation(plugin, rules, settings);
+        this.hits = new HitMitigation(plugin, rules, settings, punisher);
         this.registry = new CheckRegistry(plugin, this);
         this.pseudonymKey = PseudonymKey.load(plugin);
     }
