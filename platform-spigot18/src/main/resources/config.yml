@@ -304,6 +304,12 @@ kernel-tcp: auto
 # 0: everything on the main thread. Read at startup.
 drain-threads: auto
 
+# PredictionA, Phase, Wall and Interact read the blocks each 1.8 client has: what the server has sent it so far, with its
+# own digging and building on top. That stays right with lag and just after blocks change. Experimental.
+# false: they read the server's blocks and leave out what changed lately. Turn it off if building or lag gives false
+# flags. Read at startup.
+client-blocks: true
+
 # Test servers only (e.g. one person on a local/WSL server): true judges every connection as the player's own, so
 # BlinkG, PingSpoofC/D (kernel data) and PingSpoofE/F (server-list and login ping) also measure private addresses
 # (10/8, 172.16/12, 192.168/16, localhost) and do not wait for two players online from different IPs. Never on a
