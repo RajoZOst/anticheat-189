@@ -418,4 +418,4 @@ migrations:
   cancel-hits-on: true
   anti-esp-names-on: true
   merged-checks: true
-  retired-defaults: 97
+  retired-defaults: 98

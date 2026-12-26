@@ -163,6 +163,8 @@ final class ConfigMigrations {
             {CheckType.AUTOBLOCK_A, "decay", 0.05D},
             {CheckType.AUTOBLOCK_B, "decay", 0.05D},
             {CheckType.BADPACKETS_G, "decay", 0.05D},
+            // 2026-12-26: the hold is measured to the last tick before the answer, without the frame it waited for.
+            {CheckType.PINGSPOOF_D, "margin", 100.0D},
     };
 
     private ConfigMigrations() {

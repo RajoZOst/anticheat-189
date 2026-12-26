@@ -291,6 +291,8 @@ public final class NetworkSimulation {
          */
         public double tickCostMs;
         public double tickSendShare = 0.3;
+        /** A frame takes its ticks' time and its own (one thread does both), instead of the longer of the two. */
+        public boolean drawsAfterTicks;
         /** Transactions the server writes each tick: Cryon also brackets the moves and velocities it must date. */
         public int transactions = 1;
         /**
@@ -503,6 +505,11 @@ public final class NetworkSimulation {
         public boolean restsAim;
         /** The TCP connection as the server's kernel sees it, or null: nothing is known of it (older traces). */
         public SimSocket socket;
+        /**
+         * A 1.7.10 client: it handles the server's packets at the start of each tick, not of each frame, and its socket
+         * keeps what it writes until the server has acknowledged what it wrote before (TCP_NODELAY off).
+         */
+        public boolean v17;
     }
 
     private static final int SELF = 1;
@@ -773,7 +780,7 @@ public final class NetworkSimulation {
     /** The client writes at {@code t} (after the cheat let it go): when does it reach the server? */
     private long upArrival(long t) {
         long arrival = release(upBursts, t) + delay(cfg.up, false, t);
-        if (cfg.socket != null) {
+        if (cfg.socket != null && !gathered) {
             cfg.socket.clientWrote(arrival, upLosses > 0);
         }
         arrival = Math.max(arrival, upLast);
@@ -792,7 +799,31 @@ public final class NetworkSimulation {
         downQueue.add(new long[]{cfg.down.tcp ? tcpArrival(downQueue, cfg.down, t) : downArrival(t), kind, id, t, 0});
     }
 
-    private void up(long t, long kind, long id) {
+    /** {@link Config#v17}: when the last thing the client wrote is acknowledged, and whether more waits for that. */
+    private long outstandingUntil;
+    private boolean gathered;
+
+    /** {@link Config#v17}: when the client's socket lets go of a packet written at {@code t}. */
+    private long gather(long t) {
+        if (gathered && t >= outstandingUntil) {
+            gathered = false;
+            outstandingUntil += roundTrip(outstandingUntil);
+        }
+        if (t < outstandingUntil) {
+            gathered = true;
+            return outstandingUntil;
+        }
+        outstandingUntil = t + roundTrip(t);
+        return t;
+    }
+
+    /** Until the server's acknowledgement is here: with the next thing it writes, or 40 ms late. */
+    private long roundTrip(long t) {
+        return Math.round(cfg.up.baseMs + cfg.down.baseMs + Math.min(40.0D, 50.0D * random.nextDouble()));
+    }
+
+    private void up(long written, long kind, long id) {
+        long t = cfg.v17 ? gather(written) : written;
         long arrival = cfg.up.tcp ? tcpArrival(upQueue, cfg.up, t) : upArrival(t);
         if (cfg.socket != null && cfg.up.tcp && arrival != LOST) {
             cfg.socket.clientWrote(arrival, false);
@@ -1209,8 +1240,8 @@ public final class NetworkSimulation {
             cfg.socket.begin(cfg);
         }
         if (!cfg.noSetup) {
-            if (cfg.protocol != Protocols.V1_8) {
-                sink.clientVersion(cfg.offsetNanos, cfg.protocol);
+            if (cfg.v17 || cfg.protocol != Protocols.V1_8) {
+                sink.clientVersion(cfg.offsetNanos, cfg.v17 ? Protocols.V1_7_6 : cfg.protocol);
             }
             if (tickEnds()) {
                 sink.clientTickEnd(cfg.offsetNanos);
@@ -1423,7 +1454,9 @@ public final class NetworkSimulation {
                 if (releasesOnTick() && t - tickBase >= tickMs) {
                     gateRelease(t);
                 }
-                handleReceived(t);
+                if (!cfg.v17) {
+                    handleReceived(t);
+                }
                 if (shiftsTicks()) {
                     shiftedFrame(t);
                     continue;
@@ -1439,10 +1472,14 @@ public final class NetworkSimulation {
                 for (long k = 0; k < due; k++) {
                     tickBase += tickMs;
                     readsMouse = k == 0;
+                    if (cfg.v17) {
+                        handleReceived(t);
+                    }
                     tick(t + Math.round(k * cost), t + Math.round((k + cfg.tickSendShare) * cost));
                 }
                 readsMouse = true;
-                frameAt = Math.max(frameAt, t + due * cost); // the next frame waits for this one's ticks
+                // The next frame waits for this one's ticks.
+                frameAt = cfg.drawsAfterTicks ? frameAt + due * cost : Math.max(frameAt, t + due * cost);
                 if (frameHit && cfg.hitFrameMs > 0.0D) {
                     frameAt += cfg.hitFrameMs * (0.5D + blockRandom.nextDouble());
                 }

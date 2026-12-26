@@ -113,21 +113,31 @@ is confirmed).
 **The proof.** While an answer is late, the server reads which of its transactions the client's machine has acknowledged
 ("The socket samples" below).
 
-The first such moment after a transaction cannot lie before the transaction's arrival plus the ACK's way back. The
-answer takes the same uplink, so `answer - proof` is at least the time the game held it, minus one frame and uplink
-jitter. Delayed ACK and a later read make the proof later and the hold time smaller. So it can only hide, not accuse.
+The game reads everything it has received at the start of a frame, before the frame's ticks. So a tick that was due long
+after the machine had the transaction, and still came before the answer, was run by a game that held it back
+(`SocketAcks.unreadNanos`). When a tick was due is the client's own 50 ms clock (`TickDue`), set by the ticks that came
+soonest after their turn. A lost packet, a full queue or a slow frame delays the tick's arrival, not its turn, so none of
+them counts. Delayed ACK and a later read make the proof later and the hold smaller: they can hide, not accuse. A line
+that keeps the ticks waiting for 50 ms on average (much loss at a high ping) shows no clock, and nothing is judged.
 
-**Rule.** A transaction counts as held if `answer - proof > margin` (100 ms: one frame at 10 fps plus jitter). A second
-with at least 2 judged transactions counts as held when at least half of them are held. 6 held seconds among the latest
-10 judged give a failure, and every held second after that gives one more. Every failure adds 1, and every clean second
-subtracts 0.1. It is confirmed at 2.5. Alerts only.
+**Rule.** A transaction counts as held if the tick was due more than the margin after the proof (50 ms, or what the
+client's own ticks are usually late if that is more). A second with at least 2 judged transactions counts as held when at
+least half of them are held. 6 held seconds among the latest 10 judged give a failure, and every held second after that
+gives one more. Every failure adds 1, and every clean second subtracts 0.1. It is confirmed at 2.5. Alerts only.
 
-**Limitation.** Holds under ~150 ms are not counted (the margin).
+**1.7.10** writes its small packets together until the ones before are acknowledged (`TCP_NODELAY` is false in its
+`NetworkManager`; 1.8.9 sets it true), so its ticks and answers wait up to a round trip in its own socket. Its margin may
+therefore grow to 75 ms, and from ~130 ms ping nothing is judged.
+
+**Limitation.** Holds under ~100 ms are not counted (the margin and the wait for a tick).
 
 **Known false positive risks.** A client that answers transactions late while its ticks flow (only possible outside
-vanilla, e.g. a client answering from another thread and stuttering). Freezes no longer fail (see 2026-11-28).
+vanilla, e.g. a client answering from another thread and stuttering). A tunnel on the player's side that ends the TCP
+connection for the game. Freezes do not fail (see 2026-11-28).
 
-**Measured.** Unit tests only: `PingSpoofChecksTest`.
+**Measured.** Requires more testing on real players. `PingSpoofChecksTest`, `TickDueTest`, and the network simulator
+(`LagNetworkSimulationTest`, `KernelHoldSimulationTest`: 1.7 and 1.8 clients, 20-250 ms ping, jitter, loss, Wi-Fi, full
+uplink, 20-200 fps): 0 failures on legit lines.
 - Legit at 20 ms with frame wait, one 400 ms freeze and Windows delayed ACK (200 ms): 0 failures.
 - FakeLag 350 ms for 15 s: fails and is confirmed.
 - FakeLag 350 ms at 80 and 200 ms ping: fails and is confirmed (before 2026-12-26 nothing was judged above ~40 ms).
@@ -141,12 +151,11 @@ ticks only came afterwards, the answers before the frame's ticks. The kernel has
 has not handled it, and that is exactly what PingSpoofD measures. The server was only running ~10 TPS at the same time
 (one transaction per 100 ms).
 
-- A transaction is now only judged when a tick has come after the proof and before the answer. If the whole uplink
+- A transaction is only judged when a tick was due after the proof and came before the answer. If the whole uplink
   stands still (freeze, tabbed out with few fps, or outgoing FakeLag/Blink), BlinkB, D-F and FakeLagA judge it. PingSpoofD
   judges what it is for: answers held while movement flows (ping spoof, FakeLag on incoming).
-- The hold time subtracts the server's own standstill: gaps of 150 ms+ between the server's own transactions
-  (timestamped on the netty thread when they are encoded) minus one tick (`LatencyTracker.serverPausedNanos`). Meanwhile
-  the answer has been lying unread on the server.
+- When the server itself stands still, the answer and the tick before it lie unread on the server for the same time. Only
+  when the tick was due counts (from 2026-12-26; before, the server's pauses were subtracted from the hold).
 - `repeatedClientFreezesPassPingSpoofD` (freeze 300 ms every 1.3 s for 20 s) gave 10 failures before, now 0.
   `serverPausesPassPingSpoofD` 0, `fakeLagDuringServerPausesStillFailsPingSpoofD` still fails. FakeLag 350 ms for 15 s
   still fails.

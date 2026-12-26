@@ -10,6 +10,11 @@ import com.rajozost.anticheat.core.util.Stamps;
  * holds them before that, so an answer that comes long after the acknowledgement was held behind it: in the game, or on
  * the way back, where TCP keeps every later packet behind it too.
  *
+ * <p>A tick tells the two apart ({@link #unreadNanos}): a client handles everything it has received at the start of each
+ * frame, before the frame's ticks. If it ran a tick that was due ({@link TickDue}) well after its machine had the
+ * transaction and answers only then, the client itself held it back. No line can do that, a lost packet or a full queue
+ * delay the acknowledgement or the tick's arrival, not when the tick was due.
+ *
  * <p>Knows nothing without samples (older traces, not Linux, a proxy in front): every question is then answered with
  * "not known". One per connection, on its network thread. No allocation.
  */
@@ -26,6 +31,7 @@ public final class SocketAcks {
     private long readNanos = Stamps.NEVER;
     private long inOrderSince = Long.MAX_VALUE;
     private long rttNanos = -1L;
+    private final TickDue ticks = new TickDue();
 
     /** See {@link ConnectionEvents#socketSample}. */
     public void onSample(LatencyTracker latency, long readNanos, int peer, long writtenNanos, long inOrderSince,
@@ -54,6 +60,37 @@ public final class SocketAcks {
             at = reads.get(k);
         }
         return at;
+    }
+
+    /** An answer to an own transaction arrived. */
+    public void onAnswer(long nanos) {
+        ticks.onAnswer(nanos);
+    }
+
+    /** A tick's flying packet arrived: see {@link TickDue#onTick}. */
+    public void onTick(long nanos, boolean next, boolean legacy) {
+        ticks.onTick(nanos, next, legacy);
+    }
+
+    /**
+     * For own transaction {@code sequence}, just answered: how long the player's machine had had it when the last tick
+     * before the answer was due. Above {@link #marginNanos} the client ran that tick without it. {@link Stamps#NEVER} if
+     * not known.
+     */
+    public long unreadNanos(long sequence) {
+        long due = ticks.dueNanos();
+        long had = due == Stamps.NEVER ? Stamps.NEVER : receivedNanos(sequence);
+        return had == Stamps.NEVER ? Stamps.NEVER : due - had;
+    }
+
+    /** How far {@link #unreadNanos} may be too long. */
+    public long marginNanos() {
+        return ticks.marginNanos();
+    }
+
+    /** True while an answer that the client holds back would be seen. */
+    public boolean seesHolds() {
+        return ofPlayer() && ticks.dueNanos() != Stamps.NEVER;
     }
 
     /**
