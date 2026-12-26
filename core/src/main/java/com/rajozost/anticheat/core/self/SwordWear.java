@@ -57,7 +57,7 @@ public final class SwordWear {
         over = true;
     }
 
-    /** A window opens, closes or is clicked in: the client's clicks name the stack as it sees it. */
+    /** A window opens or is clicked in: the client's clicks name the stack as it sees it. */
     public void window() {
         fighting = false;
         over = true;

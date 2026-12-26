@@ -153,9 +153,4 @@ final class WornSword implements PlayerContext.FlagListener, PlayerContext.Windo
     public void onWindowClick(PlayerContext player, int windowId, int slot, int button, int mode, long nanos) {
         wear.window();
     }
-
-    @Override
-    public void onWindowClose(PlayerContext player, boolean fromServer) {
-        wear.window();
-    }
 }
