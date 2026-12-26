@@ -1,7 +1,7 @@
 # Criticals: CriticalsC, CriticalsD
 
-Code: `core/.../check/criticals/CriticalsChecks` (tick, attack and transaction listener), `FallFrames` (the client's
-frame rate, CriticalsC).
+Code: `core/.../check/criticals/CriticalsChecks` (tick, attack and transaction listener, CriticalsD), `FallTimer`
+(CriticalsC) and `FallFrames` (the client's frame rate).
 [1.7 clients via ViaRewind](../CLIENT-1.7.md) use the same position send rule as 1.8.9.
 New checks only send alerts and write to `violations.log`.
 
