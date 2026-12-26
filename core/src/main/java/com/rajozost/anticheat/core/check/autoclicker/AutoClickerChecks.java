@@ -161,9 +161,13 @@ public final class AutoClickerChecks extends CheckFamily implements PlayerContex
         return clicks;
     }
 
-    /** Network thread, between two client ticks: {@link ClickRate#inLastSecond}. Used by the CPS cap. */
-    public int clicksLastSecond(int current) {
-        return rate.inLastSecond(current);
+    /**
+     * Network thread, between two client ticks: clicks in the last second of client time, {@code current} of them in the
+     * open tick. Used by the CPS cap. A client that skips idle ticks may have had up to a whole second since its last
+     * flying packet, so its open clicks are never added to those before it.
+     */
+    public int clicksLastSecond(PlayerContext player, int current) {
+        return player.skipsTicks() ? Math.max(current, rate.inEndedSecond()) : rate.inLastSecond(current);
     }
 
     /** Most clicks in any 20 ticks. */

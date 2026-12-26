@@ -7,6 +7,8 @@ import com.rajozost.anticheat.core.punish.BanRules;
 import com.rajozost.anticheat.core.punish.BanTracker;
 import com.rajozost.anticheat.core.version.Protocols;
 
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -35,11 +37,10 @@ public final class Punisher {
      * player).
      */
     void punish(Session session, Violation v) {
-        Mitigation kind = v.check.rule().mitigation;
-        boolean flagOnly = viaFlagOnly(session, v.check);
-        if (flagOnly && !settings.setbackRules().setsBackNewer(kind, session.engine().fullPlatform())) {
+        if (!stops(session)) {
             return;
         }
+        Mitigation kind = v.check.rule().mitigation;
         long now = System.nanoTime();
         Punishments p = rules.punishments();
         if (kind == Mitigation.SETBACK && v.setsBack && p.mitigate(v.check)
@@ -71,7 +72,7 @@ public final class Punisher {
             }
             session.penalties.addConfirmed(v.check);
         }
-        if (!settings.autoBan() || flagOnly || session.missed.holdsBans(now)) {
+        if (!settings.autoBan() || !mayBan(session.protocol(), v.check) || session.missed.holdsBans(now)) {
             return;
         }
         BanRules ban = rules.banRules();
@@ -88,39 +89,27 @@ public final class Punisher {
         }
     }
 
-    /** Families that judge 1.9+ clients through version branches ({@link #viaFlagOnly(Session, CheckType)}); Reach and Hitbox are not new. */
-    private static final Set<String> VIA_FLAG_ONLY = new java.util.HashSet<>(java.util.Arrays.asList(
-            "Timer", "Velocity", "Prediction", "Wall",
-            "Backtrack", "FakeLag", "Blink", "TickBase", "PingSpoof", "KnockbackDelay", "KnockbackDisplace",
-            "GroundSpoof", "Jump", "Phase",
-            "KillAura", "Aim", "AutoClicker", "AutoBlock", "Criticals",
-            "WTap", "BlockHit", "HitSelect",
-            "Scaffold", "FastPlace", "FastBreak", "AutoTool", "Interact", "Nuker",
-            "BadPackets", "PacketOrder",
-            "AutoFish", "HorseJump", "AntiFireball",
-            "InventoryWalk", "ChestStealer", "Refill", "AutoPot", "FastBow",
-            "CrystalAura", "AnchorAura", "AutoTotem"));
+    /** Families whose flags of a 1.9+ client count towards an auto-ban; the others' version branches are too new. */
+    private static final Set<String> NEWER_BANS = new HashSet<>(Arrays.asList(
+            "Reach", "Hitbox", "Misplace", "Client", "Crasher"));
 
     /**
-     * The families in {@link #VIA_FLAG_ONLY} on a 1.9+ client (ViaVersion, on this server or the proxy) only alert and
-     * log: their version branches are new (CLAUDE.md: a new check is flag/log only), so no setback, hit cancel or ban
-     * comes from them. {@code mitigation.setback-newer-clients} (off by default) lets the movement checks set back.
-     * Nor from any check on a modern server, whatever that switch says.
+     * Any thread: whether cheating costs this client anything (a setback, cancelled hits, dropped packets) besides the
+     * flag. Not on a modern server, not before a proxy has named the version ({@link ClientVersions}), and not for a 1.9+
+     * client with {@code mitigation.newer-clients} off.
      */
-    static boolean viaFlagOnly(Session session, CheckType check) {
-        if (!session.engine().fullPlatform()) {
-            return true;
-        }
-        if (!Protocols.newerThan18(session.protocol())) {
-            return false;
-        }
-        // BacktrackE is judged with the hits (CombatChecks), like Reach and Hitbox.
-        return check != CheckType.BACKTRACK_E && viaFlagOnly(check.family());
+    boolean stops(Session session) {
+        return session.engine().fullPlatform() && !session.versionPending()
+                && stops(session.protocol(), settings.stopNewer());
     }
 
-    /** Whether {@code family} judges 1.9+ clients through version branches, only as flags. */
-    public static boolean viaFlagOnly(String family) {
-        return VIA_FLAG_ONLY.contains(family);
+    static boolean stops(int protocol, boolean stopNewer) {
+        return stopNewer || !Protocols.newerThan18(protocol);
+    }
+
+    /** Whether {@code check}'s flags of a client of {@code protocol} count towards an auto-ban. */
+    static boolean mayBan(int protocol, CheckType check) {
+        return !Protocols.newerThan18(protocol) || NEWER_BANS.contains(check.family());
     }
 
     /** The auto-ban state of an online or recently flagged player, or null. */

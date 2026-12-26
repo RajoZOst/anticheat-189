@@ -209,7 +209,8 @@ public final class AntiCheatPlugin extends JavaPlugin {
         WorldCopies copies = new WorldCopies(sessions.engine());
         mainTick.add(Perf.Part.PINGS, new Pinger(sessions, checks, copies));
         // WallA, PredictionA and the motion checks read blocks: drained once per tick while the main thread waits.
-        walls = new WallService(this, sessions, checks.registry().obstacles(), checks.settings()::validateHits,
+        walls = new WallService(this, sessions, checks.registry().obstacles(),
+                s -> checks.settings().validateHits() && checks.punisher().stops(s),
                 checks.settings()::setbackRules,
                 checks.rules()::punishments, mainTick.pool(), mainTick.failures(), pistonMoves, copies);
         walls.viaLinks(viaLinks(via));
@@ -289,7 +290,7 @@ public final class AntiCheatPlugin extends JavaPlugin {
                 + checks.settings().setback() + ", timer drop: " + checks.settings().timerDrop() + ", velocity probe: "
                 + checks.settings().velocityProbe() + ", auto-replay: " + checks.settings().replayEnabled()
                 + ". Anti-ESP: " + checks.settings().shield() + ". Sword block fix: " + checks.settings().swordBlockFix() + ", item use fix: "
-                + checks.settings().itemUseFix() + ".");
+                + checks.settings().itemUseFix() + ", sword wear waits: " + checks.settings().swordWearWaits() + ".");
     }
 
     /** What other plugins use ({@code com.rajozost.anticheat.api}). */

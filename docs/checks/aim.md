@@ -337,5 +337,5 @@ minutes hold too few turns). Research notes on what is left are private.
 ## 1.9+ clients (2026-12-22)
 
 AimH, M and P judge 1.9+ clients (ViaVersion) as version branches with the tick gap of each flying packet, the crosshair half
-width 0.3 and the release's eye heights, only flags. Facts, rules and the per-release measurements: `docs/CLIENT-1.9.md`,
+width 0.3 and the release's eye heights. Facts, rules and the per-release measurements: `docs/CLIENT-1.9.md`,
 "Aim".

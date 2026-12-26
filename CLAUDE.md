@@ -66,7 +66,7 @@ P/MainTick (main-tråd, én scheduler-opgave pr. tick, i rækkefølge, P/Paralle
 - `P/CheckService` samler det om checks, én klasse pr. ansvar: `CheckRegistry` (hvilke checks en klient får),
   `RuleSettings` (`checks:` og ban-regler), `ServerSettings` (resten af config.yml), `ConfigFile` (læs/gem),
   `ConfigMigrations` (engangsskift, `RETIRED_DEFAULTS`),
-  `HitMitigation` (droppede slag), `Punisher` (setback, slag, auto-ban, `VIA_FLAG_ONLY`), `Alerts` (teksten: `AlertText`), `ViolationLog`.
+  `HitMitigation` (droppede slag), `Punisher` (setback, slag, auto-ban; `stops`: om en klient også stoppes, `mayBan`), `Alerts` (teksten: `AlertText`), `ViolationLog`.
 - `com.rajozost.anticheat.api`: det eneste, andre plugins må bruge; navne og betydning ændres aldrig. `P/ApiService` svarer,
   `P/ApiEvents` kalder events (main-tråd), `C/check/Exemptions` slår en spillers checks fra for en stund.
 - `P/WallService` kører drains; `Setbacks` sætter tilbage, `BlockChangeListener` (blok-events → `RecentChanges`,
@@ -91,7 +91,7 @@ til listeners. Checks spørger delen direkte (`player.spans().tickGap()`). Dele 
 | `entities`, `mobs` | `C/tracking/EntityTracker` | Klientens syn af spillere/mobs (`TrackedPlayer`: grene; dele: `UpdateQueue`, `EntityInterpolation`, `EntitySize`, `ViewHull`, `FreshView`) pr. transaction. |
 | `fireballs` | `C/tracking/Fireballs` | Ildkugler, som klienten flyver dem (AntiFireballA/B), alle mulige positioner pr. transaction. |
 | `riding` | `C/tracking/RidingTracker` | Køretøj/hest. |
-| `hand` | `C/HeldItem` | Slot og stak i hånden (C09/S09/S2F undervejs), item i brug, `StaleUse`. |
+| `hand` | `C/HeldItem` | Slot og stak i hånden (C09/S09/S2F undervejs), item i brug, `StaleUse`. Sværdets slid, der venter på blokkens slutning: `C/self/SwordWear`, `P/WornSword`. |
 | `digs` | `C/DigState` | Blokken der graves (`isHittingBlock`), `ResumedDig`, umulige ABORT/FINISH. |
 | `clicks` | `C/Clicks` | Armsving, klik og angreb pr. tick, angreb uden sving. |
 | `keys` | `C/KeyInput` | Taster fra 1.21.2+ (`clientInput`). |

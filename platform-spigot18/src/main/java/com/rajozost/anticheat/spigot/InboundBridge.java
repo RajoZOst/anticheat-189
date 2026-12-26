@@ -136,12 +136,18 @@ final class InboundBridge implements PacketListener {
             org.bukkit.entity.Player p = (org.bukkit.entity.Player) player;
             int id = p.getEntityId();
             int mode = gameModeId(p.getGameMode());
+            // Its S09 went out with the join too; a client in slot 0 never names its slot before it changes it.
+            int hand = session.fullChecks() && session.engine().fullPlatform() ? p.getInventory().getHeldItemSlot() : -1;
             ChannelHelper.runInEventLoop(event.getUser().getChannel(), () -> {
                 if (session.context().selfEntityId() == -1) {
                     session.sink().serverJoinGame(System.nanoTime(), id);
                 }
                 if (mode != -1 && !session.context().gameMode().known()) {
                     session.sink().serverGameMode(System.nanoTime(), mode);
+                }
+                if (hand >= 0 && session.context().hand().heldSlot() < 0) {
+                    session.setHeldSlot(hand);
+                    session.sink().serverHeldItemChange(System.nanoTime(), hand);
                 }
                 followJoin(session, sessions.takeChunkUnseen(event.getUser()));
             });
@@ -392,23 +398,27 @@ final class InboundBridge implements PacketListener {
                 ForgeProbe.send(event.getUser());
             }
             TimerChecks timer = session.check(TimerChecks.class);
-            if (timer != null && timer.takeExcessTick() && checks.settings().timerDrop() && session.fullChecks()) {
+            if (timer != null && timer.takeExcessTick() && checks.settings().timerDrop()
+                    && checks.punisher().stops(session)) {
                 // A tick beyond real time (TimerA): the server never runs it, so timer gives no extra movement, eating,
-                // regeneration or bow ticks. Judged and recorded above like any other. Not for Via clients (only
-                // flagged there).
+                // regeneration or bow ticks. Judged and recorded above like any other.
                 event.setCancelled(true);
                 session.penalties.countDroppedTick();
+            }
+            WornSword sword = session.check(WornSword.class);
+            if (sword != null) {
+                sword.send(now);
             }
         } else if (type == PacketType.Play.Client.INTERACT_ENTITY) {
             WrapperPlayClientInteractEntity interact = new WrapperPlayClientInteractEntity(event);
             if (interact.getAction() == WrapperPlayClientInteractEntity.InteractAction.ATTACK) {
                 long overflow = session.context().droppedAttacks();
                 sink.clientAttack(now, interact.getEntityId());
-                if (session.context().droppedAttacks() != overflow && session.fullChecks()) {
+                if (session.context().droppedAttacks() != overflow && checks.punisher().stops(session)) {
                     // Beyond the attacks one client tick is judged for (16): no check sees it, so the server never
-                    // applies it. Costs a 1.8.9 client nothing: clicks it buffered over a freeze all go in one tick, at
-                    // the same target, inside its hurt resistance. (1.9+ skip idle flying packets, so a span is not
-                    // one tick there.)
+                    // applies it. Costs a vanilla client nothing: clicks it buffered over a freeze all go in one tick, at
+                    // the same target, inside its hurt resistance. (Never counted for a client that skips idle ticks,
+                    // whose span is not one tick: PlayerContext.droppedAttacks.)
                     event.setCancelled(true);
                     session.penalties.countCancelledAttack();
                 } else if (checks.hits().shouldCancelAttack(session, now)) {

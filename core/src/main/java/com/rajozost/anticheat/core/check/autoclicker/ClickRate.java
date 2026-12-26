@@ -92,4 +92,9 @@ final class ClickRate {
     int inLastSecond(int current) {
         return clicks[2] - window[(int) ((ticks + WINDOW_TICKS - SECOND_TICKS) % WINDOW_TICKS)] + current;
     }
+
+    /** Clicks in the last 20 ended ticks. */
+    int inEndedSecond() {
+        return clicks[2];
+    }
 }

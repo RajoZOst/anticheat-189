@@ -331,6 +331,8 @@ class PacketFuzzTest {
         int stateKnown;
         /** Teleports answered wrongly ({@link PacketFuzzer.TeleportAnswer}). */
         int wrongAnswers;
+        /** Attacks the plugin would have refused ({@code HitMitigation}, {@code WallService}), or null. */
+        String refusedHits;
         byte[] trace;
         Throwable failure;
         boolean hung;
@@ -505,6 +507,14 @@ class PacketFuzzTest {
                                 return;
                             }
                             measure(ctx, run, samples);
+                        }
+
+                        @Override
+                        public void refusedHits(int atArrival, int lagged, int held, long walls) {
+                            if (atArrival + lagged + walls + held > 0) {
+                                run.refusedHits = atArrival + " at arrival, " + lagged + " lagged, " + held + " held back, "
+                                        + walls + " through walls";
+                            }
                         }
 
                         @Override
@@ -904,6 +914,10 @@ class PacketFuzzTest {
             if (bad) {
                 problems.add(r.id() + ": the kernel had " + r.stateErrors + " movement packets' keys otherwise, first at "
                         + r.firstStateError);
+            }
+            if (r.refusedHits != null) {
+                bad = true;
+                problems.add(r.id() + ": legit hits refused: " + r.refusedHits);
             }
             for (Map.Entry<String, Integer> e : r.flags.entrySet()) {
                 CheckType t = CheckType.byId(e.getKey());

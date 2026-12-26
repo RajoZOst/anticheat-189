@@ -187,7 +187,7 @@ attack's tick is proven to be the one that sent the yaw after it (`tickGap` 0). 
 and with one count per event always the same way, so C allows half an ulp for each event a mouse can have sent since the
 packet before the previous one (8 per millisecond, an 8000 Hz mouse). Without that allowance more than half of 6,000
 simulated hands failed. Holds count the most ticks they may span (an idle 1.9-1.21.1 tick sends nothing), and
-ViaVersion's idle packet is no tick. Only flags. `KnockbackDisplaceChecksTest`: 1.9, 1.11.2 and 1.12.2: an added angle
+ViaVersion's idle packet is no tick. `KnockbackDisplaceChecksTest`: 1.9, 1.11.2 and 1.12.2: an added angle
 fails C 30 of 30, a hand's hitflick and a smoothed camera 0. Ten releases from 1.8.9 to 1.21.1 with their own mouse
 arithmetic, 1-40 counts per event, six sensitivities, stalled frames: a hand's flick 0 failures, 90-98 % of the added
 angles fail (sensitivity 35 % and up, yaw within a turn). A fails a look-away-and-back on 1.8.9 and 1.9, not on 1.11.2,
