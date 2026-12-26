@@ -230,9 +230,7 @@ final class WallService implements Listener {
         }
         Arrays.fill(unsentWorlds, 0, unsentCount, null);
         unsentCount = 0;
-        if (OwnBlocks.ON) {
-            prepareBlocks(n);
-        }
+        prepareBlocks(n);
         // The drains read the world and their own session only: in parallel while this thread waits (and helps).
         tickNow = now;
         tickPerf = perf;

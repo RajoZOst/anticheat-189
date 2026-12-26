@@ -4,9 +4,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.rajozost.anticheat.core.PlayerContext;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 
 class SubCheckTest {
@@ -78,5 +80,77 @@ class SubCheckTest {
         kept.failWeighted(id, "p", 0L, none, v -> { }, 2.0D, 1.0D, "x");
         kept.pass(none, Long.MAX_VALUE);
         assertEquals(2.0D, kept.buffer(), "decay 0 keeps the buffer, in one step");
+    }
+
+    /** Fails every tick. */
+    private static final class EveryTick extends CheckFamily implements PlayerContext.TickListener {
+        EveryTick(ViolationSink sink) {
+            super(CheckConfig::defaults, sink, CheckType.BADPACKETS_L);
+        }
+
+        @Override
+        public void onClientTick(PlayerContext player, long nanos) {
+            sub(CheckType.BADPACKETS_L).fail(player, 1.0D, "x");
+        }
+    }
+
+    /**
+     * A proxy names the version after the join: what a 1.9+ client failed as a 1.8 one until then confirms nothing
+     * later. A 1.7 client's failures were judged and count on.
+     */
+    @Test
+    void aReleaseNamedAfterTheFirstPacketsStartsFromAnEmptyBuffer() {
+        List<Violation> seen = new ArrayList<>();
+        EveryTick family = new EveryTick(seen::add);
+        PlayerContext player = new PlayerContext(UUID.randomUUID(), "p");
+        player.addListeners(family);
+        for (int i = 0; i < 5; i++) {
+            player.clientFlying(i * 50_000_000L, true, i, 64.0D, 0.0D, false, 0.0F, 0.0F, true);
+        }
+        double full = family.buffer(CheckType.BADPACKETS_L);
+        assertTrue(seen.get(4).confirmed);
+        player.clientVersion(210_000_000L, 5);
+        assertEquals(full, family.buffer(CheckType.BADPACKETS_L));
+        player.clientVersion(220_000_000L, 340);
+        assertEquals(0.0D, family.buffer(CheckType.BADPACKETS_L));
+        player.clientFlying(250_000_000L, true, 5.0D, 64.0D, 0.0D, false, 0.0F, 0.0F, true);
+        assertFalse(seen.get(5).confirmed, seen.get(5).toString());
+        assertEquals(2.0D, family.buffer(CheckType.BADPACKETS_L));
+    }
+
+    /** The network thread names the version while a rule of the main thread is anywhere in taking over a buffer. */
+    @Test
+    void aResetFromTheNetworkThreadIsNeverLost() throws InterruptedException {
+        SubCheck rule = new SubCheck(CheckType.PREDICTION_A);
+        SubCheck empty = new SubCheck(CheckType.PREDICTION_A);
+        AtomicInteger asked = new AtomicInteger();
+        AtomicInteger reset = new AtomicInteger();
+        Thread network = new Thread(() -> {
+            for (int now = asked.get(); now >= 0; now = asked.get()) {
+                if (now == reset.get()) {
+                    Thread.yield();
+                } else {
+                    rule.forget();
+                    reset.set(now);
+                }
+            }
+        });
+        network.start();
+        int round = 0;
+        double most = 0.0D;
+        for (long end = System.nanoTime() + 200_000_000L; System.nanoTime() < end;) {
+            for (int i = 0; i < 5; i++) {
+                rule.failQuietly(S, 1.0D);
+            }
+            asked.set(++round);
+            while (reset.get() != round) {
+                rule.atLeast(empty);
+            }
+            rule.failQuietly(S, 1.0D);
+            most = Math.max(most, rule.buffer());
+        }
+        asked.set(-1);
+        network.join();
+        assertEquals(1.0D, most, "in " + round + " resets");
     }
 }
