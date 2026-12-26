@@ -202,7 +202,7 @@ false flag and lose no detection; a red team searches each cheat's settings for 
 **1.7 clients (ViaRewind, protocol 4/5):** from 2026-12-13 every check, with the 1.7.10 movement and packet rules
 (`docs/CLIENT-1.7.md`). 11 synthetic 1.7 patterns in the simulator (0 false flags in scope). Requires more testing.
 
-**1.9+ clients (ViaVersion):** get every check but KillAuraH and CriticalsC as version branches, and require more testing with real players. From
+**1.9+ clients (ViaVersion):** get every check as version branches (KillAuraH and CriticalsC from 2026-12-26), and require more testing with real players. From
 2026-12-26 a flag stops them as it stops a 1.8.9 client: setbacks, cancelled hits, dropped timer ticks, hits through walls
 refused, fall damage owed for NoFall (`mitigation.newer-clients`, on). Most of their flags never count towards an auto-ban. Foxtrotplayer
 trace (1.9+, 2026-10-26): ReachA 213 flags. From 2026-12-20 the version is also known with
