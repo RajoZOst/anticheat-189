@@ -23,8 +23,10 @@ public final class SubCheck {
     /** Events the rule judged, whatever came of it (tests and trace statistics); the rule counts them itself. */
     public long judged;
     private double buffer;
-    /** Set by {@link #forget}, taken by the rule's own thread at its next failure. */
-    private volatile boolean forgotten;
+    /** How often {@link #forget} was called. */
+    private volatile int forgets;
+    /** How often it had been called when the buffer was counted: a buffer from before the last call is void. */
+    private int counted;
     private int violations;
     private long failures;
     private int quietConfirmations;
@@ -89,11 +91,14 @@ public final class SubCheck {
      * never lowers the buffer (minus infinity would leave it there for the rest of the session).
      */
     private void add(CheckSettings s, double weight) {
-        if (forgotten) {
-            forgotten = false;
-            buffer = 0.0D;
-        }
-        buffer = Math.min(2.0D * s.threshold, buffer + (weight == weight ? Math.max(0.0D, weight) : 2.0D));
+        int now = forgets;
+        buffer = Math.min(2.0D * s.threshold, held(now) + (weight == weight ? Math.max(0.0D, weight) : 2.0D));
+        counted = now;
+    }
+
+    /** The buffer as of {@code now} calls of {@link #forget}: whoever changes it reads that number once. */
+    private double held(int now) {
+        return counted == now ? buffer : 0.0D;
     }
 
     public void pass(CheckSettings s) {
@@ -151,17 +156,18 @@ public final class SubCheck {
 
     /** Before a failure that also counts in a buffer of its own: this one holds at least what that one does. */
     public void atLeast(SubCheck other) {
-        double held = Math.max(buffer(), other.buffer());
-        forgotten = false;
-        buffer = held;
+        int now = forgets;
+        buffer = Math.max(held(now), other.buffer());
+        counted = now;
     }
 
     /**
      * What the rule counted so far was no failure of this client's release ({@link LateVersion}): the next one counts
-     * from an empty buffer. From any thread.
+     * from an empty buffer. It may be called on another thread than the rule's, always the same one: nothing else
+     * writes the number, so a rule in the middle of a failure cannot undo it.
      */
     public void forget() {
-        forgotten = true;
+        forgets++;
     }
 
     /**
@@ -214,7 +220,7 @@ public final class SubCheck {
     }
 
     public double buffer() {
-        return forgotten ? 0.0D : buffer;
+        return held(forgets);
     }
 
     public int violations() {

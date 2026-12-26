@@ -8,6 +8,7 @@ import com.rajozost.anticheat.core.PlayerContext;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 
 class SubCheckTest {
@@ -115,5 +116,41 @@ class SubCheckTest {
         player.clientFlying(250_000_000L, true, 5.0D, 64.0D, 0.0D, false, 0.0F, 0.0F, true);
         assertFalse(seen.get(5).confirmed, seen.get(5).toString());
         assertEquals(2.0D, family.buffer(CheckType.BADPACKETS_L));
+    }
+
+    /** The network thread names the version while a rule of the main thread is anywhere in taking over a buffer. */
+    @Test
+    void aResetFromTheNetworkThreadIsNeverLost() throws InterruptedException {
+        SubCheck rule = new SubCheck(CheckType.PREDICTION_A);
+        SubCheck empty = new SubCheck(CheckType.PREDICTION_A);
+        AtomicInteger asked = new AtomicInteger();
+        AtomicInteger reset = new AtomicInteger();
+        Thread network = new Thread(() -> {
+            for (int now = asked.get(); now >= 0; now = asked.get()) {
+                if (now == reset.get()) {
+                    Thread.yield();
+                } else {
+                    rule.forget();
+                    reset.set(now);
+                }
+            }
+        });
+        network.start();
+        int round = 0;
+        double most = 0.0D;
+        for (long end = System.nanoTime() + 200_000_000L; System.nanoTime() < end;) {
+            for (int i = 0; i < 5; i++) {
+                rule.failQuietly(S, 1.0D);
+            }
+            asked.set(++round);
+            while (reset.get() != round) {
+                rule.atLeast(empty);
+            }
+            rule.failQuietly(S, 1.0D);
+            most = Math.max(most, rule.buffer());
+        }
+        asked.set(-1);
+        network.join();
+        assertEquals(1.0D, most, "in " + round + " resets");
     }
 }

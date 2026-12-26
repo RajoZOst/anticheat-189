@@ -26,7 +26,6 @@ import com.rajozost.anticheat.core.PlayerEvents.VehicleListener;
 import com.rajozost.anticheat.core.PlayerEvents.WindowListener;
 import com.rajozost.anticheat.core.PlayerEvents.FlagCause;
 import com.rajozost.anticheat.core.check.RuleSource;
-import com.rajozost.anticheat.core.check.SubCheck;
 import com.rajozost.anticheat.core.combat.AttackListener;
 import com.rajozost.anticheat.core.combat.AttackResult;
 import com.rajozost.anticheat.core.combat.HitPointResult;
@@ -113,7 +112,7 @@ final class ContextListeners {
         for (Listeners<?> list : all) {
             for (Object listener : list) {
                 if (listener instanceof RuleSource) {
-                    ((RuleSource) listener).rules(SubCheck::forget);
+                    ((RuleSource) listener).forgetFailures();
                 }
             }
         }

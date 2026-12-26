@@ -449,7 +449,8 @@ own 50 ms clock. They are now judged (only flags) instead of skipped:
   translator's packets for skipped ticks counted as a 1.8 client's own ticks, so a client that froze while it loaded the
   world stood far ahead with a full buffer, and its first late packet after that was a confirmed TimerA flag (`proxied`
   seeds 7015073, 7030351). Once the version is named, both rules start again as at a join and every rule empties the
-  buffer it filled under the wrong release (`SubCheck.forget`).
+  buffer it filled under the wrong release (`SubCheck.forget`). Prediction and GroundSpoof judge the ticks later, on the
+  main thread, and do so where the first tick after the naming comes in their queue (`TickQueue.NAMED`).
 - **Held by a teleport per tick (2026-12-26, #469).** The first tick after a teleport ends in the same place, in the air
   as it has no motion yet, and its packet passes for the answer to the next teleport there. The tick after it finds the
   ground again, so its status-only packet looked like one that changes nothing, sent before the translator could have
