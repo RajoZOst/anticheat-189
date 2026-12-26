@@ -77,7 +77,7 @@ accelerator" or a satellite performance proxy between player and server (ExitLag
 not verified). Then the kernel times the accelerator. A client stuck under ~10 fps for 20 s (frame wait over 40 ms in
 every answer) could come close. Alerts only, ban-vl 0, until a live test.
 
-**Measured.** Traces carry no kernel samples, so only unit tests (`PingSpoofChecksTest`: constant 200 ms hold fails
+**Measured.** Unit tests (`PingSpoofChecksTest`: constant 200 ms hold fails
 and confirms; 250 ms real ping, delayed ACKs, 30 fps and a 15 s hold pass). Requires more testing.
 
 ## The kernel's bound (2026-11-22)
@@ -91,7 +91,11 @@ bigger, and that can only hide a cheat, never give a false alarm.
 
 `TcpQueueProbe` (which BlinkG already uses) decides which players have
 their own socket: not loopback, the same IP as the player's game address (not TCPShield/HAProxy with IP forwarding in
-front) and not two players on one IP. One read of the table per second, only while such players are online.
+front) and not two players on one IP. The table is read once a second, and more often while an answer is late ("The
+socket samples" below).
+
+Until 2026-12-26 the 200 ms was read as 2 microseconds on Linux 6.11+: the kernel gives a setting in one read, and Java's
+`Files.readAllBytes` asks for a single byte first. The bound was 200 ms too high there, so PingSpoofC could not fail.
 
 **Risk:** a route with `rto_min` under 200 ms (`ip route ... rto_min`) would underestimate ping. If a client socket
 shows an RTO below the minimum, PingSpoofC gives up until restart with a warning in the log. If it is not seen (because
@@ -106,9 +110,8 @@ is confirmed).
 **Gap it closes.** PingSpoofC judges on the fastest transaction over ~3 s. A FakeLag that is only on in fights
 (Vape/Drip "only while fighting", dynamic Backtrack) therefore slips through.
 
-**The proof.** While a transaction has waited 100 ms (`D_PENDING_MS`), the server reads its TCP table every 100 ms. That is
-`/proc/net/tcp`, the same read as BlinkG. If the send queue is empty, the client's kernel has acknowledged everything
-written before the read, minus 50 ms for flush.
+**The proof.** While an answer is late, the server reads which of its transactions the client's machine has acknowledged
+("The socket samples" below).
 
 The first such moment after a transaction cannot lie before the transaction's arrival plus the ACK's way back. The
 answer takes the same uplink, so `answer - proof` is at least the time the game held it, minus one frame and uplink
@@ -119,9 +122,7 @@ with at least 2 judged transactions counts as held when at least half of them ar
 10 judged give a failure, and every held second after that gives one more. Every failure adds 1, and every clean second
 subtracts 0.1. It is confirmed at 2.5. Alerts only.
 
-**Limitation.** The queue is only empty when there is a pause between the server's packets. At ping above ~40-50 ms
-there is always something on the way, so PingSpoofD does not judge those players (it is silent, not false). Holds under
-~250 ms are seen poorly, because the proof comes at the earliest 100 ms after the write.
+**Limitation.** Holds under ~150 ms are not counted (the margin).
 
 **Known false positive risks.** A client that answers transactions late while its ticks flow (only possible outside
 vanilla, e.g. a client answering from another thread and stuttering). Freezes no longer fail (see 2026-11-28).
@@ -129,9 +130,9 @@ vanilla, e.g. a client answering from another thread and stuttering). Freezes no
 **Measured.** Unit tests only: `PingSpoofChecksTest`.
 - Legit at 20 ms with frame wait, one 400 ms freeze and Windows delayed ACK (200 ms): 0 failures.
 - FakeLag 350 ms for 15 s: fails and is confirmed.
-- At 80 ms ping nothing is judged.
+- FakeLag 350 ms at 80 and 200 ms ping: fails and is confirmed (before 2026-12-26 nothing was judged above ~40 ms).
 
-Traces have no kernel data. A live test with Vape/Drip FakeLag "only while fighting" at low ping is missing.
+A live test with Vape/Drip FakeLag "only while fighting" at low ping is missing.
 
 **Freezes and server pauses (2026-11-28).** the owner got PingSpoofD x5 legit on mc-test (Oracle E2.1.Micro, 1 GB with
 swap). The trace `traces/oracle-lag/001_alfa-20261128-162056_legit_oracle-micro.actrace` shows that the game froze
@@ -149,6 +150,34 @@ has not handled it, and that is exactly what PingSpoofD measures. The server was
 - `repeatedClientFreezesPassPingSpoofD` (freeze 300 ms every 1.3 s for 20 s) gave 10 failures before, now 0.
   `serverPausesPassPingSpoofD` 0, `fakeLagDuringServerPausesStillFailsPingSpoofD` still fails. FakeLag 350 ms for 15 s
   still fails.
+
+## The socket samples (2026-12-26)
+
+What the server's kernel knows of each player's connection, for BlinkG, PingSpoofC and PingSpoofD, and in every trace.
+
+**Which bytes the client's machine has.** Until now only an empty send queue proved anything, and above ~40 ms ping the
+queue is never empty: there is always a packet on its way. Now the plugin counts the bytes it writes to each connection
+(`WireBytes`, the first handler of the pipeline) and remembers at which byte each of its own transactions ended. Bytes
+written minus the send queue is what the client's machine has acknowledged, at any ping and in the middle of a stream.
+
+**When.** `SocketSampler` (its own thread, asleep most of the time) reads the table once a second, and from an answer is
+20 ms late until it comes, at most every 20 ms. It rests 25 times as long as a read took, so it never uses more than 4 %
+of one core. A read serves every player (0.55 ms with 131,072 hash buckets).
+
+**A lost packet looks like a hold.** When one of the client's own packets is lost, everything behind it waits in the
+server's kernel, answers included, while the acknowledgements in those same packets are read at once. The kernel counts
+packets that had to wait like that (`TCPOFOQueue` in `/proc/net/netstat`, `SocketLoss`), for the whole server, not per
+player. A sample carries since when the count has not moved: only then is it known that nothing waited. Another
+player's lost packet can hide a hold that way, never prove one.
+
+**The record.** `ConnectionEvents.socketSample`: when it was read, whose connection it is (the player's, a proxy's or not
+known yet), when the newest acknowledged transaction was written, since when no packet has waited, the bound on the
+round trip and the bytes in the queue. Only a sample of the player's own connection proves anything (`SocketAcks`). It
+holds no address. Traces from before, servers that are not Linux and players behind a proxy have no such samples, and
+the three checks stay silent there, as before.
+
+**Tests:** `SocketAcksTest`, `TcpTableTest`, `SocketLossTest`, `WireBytesTest` (a real connection), and `LiveServerTest`
+on a real server: samples in every trace. `SimSocket` gives the network simulator the same samples.
 
 ## Every kind of server: which is the player's own connection? (2026-11-22)
 

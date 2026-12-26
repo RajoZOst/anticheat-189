@@ -11,6 +11,7 @@ import java.nio.file.Path;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 class SocketLossTest {
 
@@ -47,5 +48,14 @@ class SocketLossTest {
         Files.write(other, "TcpExt: SyncookiesSent\nTcpExt: 0\n".getBytes(StandardCharsets.US_ASCII));
         assertThrows(IOException.class, () -> new SocketLoss(other.toString()));
         assertThrows(IOException.class, () -> new SocketLoss(dir.resolve("none").toString()));
+    }
+
+    /** What the kernel gives in one read and never in two; a plain file cannot show it. */
+    @Test
+    void aKernelSettingIsReadInOneGo() throws IOException {
+        String setting = "/proc/sys/net/ipv4/tcp_fin_timeout";
+        assumeTrue(Files.exists(dir.getFileSystem().getPath(setting)), "Linux only");
+        // Seconds, 60 unless someone changed it: more than the one digit that Files.readAllBytes gets.
+        assertTrue(Integer.parseInt(SocketSampler.readOnce(setting).trim()) >= 10);
     }
 }

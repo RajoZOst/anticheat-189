@@ -26,6 +26,7 @@ import com.rajozost.anticheat.core.PlayerEvents.UseRotationListener;
 import com.rajozost.anticheat.core.PlayerEvents.VehicleListener;
 import com.rajozost.anticheat.core.PlayerEvents.WindowListener;
 import com.rajozost.anticheat.core.PlayerEvents.FlagCause;
+import com.rajozost.anticheat.core.check.RuleSource;
 import com.rajozost.anticheat.core.combat.AttackListener;
 import com.rajozost.anticheat.core.combat.AttackResult;
 import com.rajozost.anticheat.core.combat.HitPointResult;
@@ -105,6 +106,17 @@ final class ContextListeners {
     void addAll(Object listener) {
         for (Listeners<?> list : all) {
             list.addIfOne(listener);
+        }
+    }
+
+    /** What every rule counted so far was judged by another release's rules. */
+    void forget() {
+        for (Listeners<?> list : all) {
+            for (Object listener : list) {
+                if (listener instanceof RuleSource) {
+                    ((RuleSource) listener).forgetFailures();
+                }
+            }
         }
     }
 
@@ -233,10 +245,10 @@ final class ContextListeners {
         }
     }
 
-    void onIdlePacket(long nanos) {
+    void onIdlePacket(long nanos, boolean onGround) {
         for (IdlePacketListener listener : idlePacket) {
             try {
-                listener.onIdlePacket(player, nanos);
+                listener.onIdlePacket(player, nanos, onGround);
             } catch (Throwable failure) {
                 ListenerFailures.failed(listener, failure);
             }

@@ -657,6 +657,24 @@ Packet fuzzer: 0 failures of BacktrackE on 4,800 legit connections (3,000 of 1.8
 BlinkF; `sim-legit-net-300ms-loss` 1 → 0. Hit validation refuses a hit on a held
 view whatever its weight here, except the ones right after catching up (above).
 
+**Clients that skip idle ticks (2026-12-26, #469).** `STALL_WEIGHT` and `HoldRate` only ran in the ticks of a client that
+sends every one. For 1.9-1.21.1 every hold therefore passed for the same one: the second lost segment of a session
+counted fully, and a client that holds in its fights only was never told from its line. Such a client has no clock of
+its ticks, but the age of its oldest unanswered transaction is known whenever a packet comes: a flying packet, an attack
+or, while calm, an answer (a player who stands still sends nothing else). In a fight answers alone count for nothing: a
+game that froze answers first and ticks then, so its late answers are over when its next tick comes, as on 1.8.9. 1.8.9
+and 1.21.2+ (tick end) are unchanged.
+
+| Sessions BacktrackE confirms (network simulator, 3 min with 90 s of fighting, 20 seeds a line) | 1.8.9 | 1.12.2 / 1.21.1 before | Now |
+|---|---|---|---|
+| legit, 34 lines: 20-300 ms, jitter 5-40 ms, loss 0.2-4 %, pauses of 100-400 ms every 5-10 s | 0 of 680 | 45 / 50 of 680 | 0 / 0 |
+| legit, 30 min on clean 20-160 ms lines, loss 0.03-0.1 % (12 seeds) | 0 of 72 | 16 / 17 of 72 | 0 / 0 |
+
+No Backtrack or lag switch is confirmed in fewer sessions than before, and some in more (36 settings, 720 sessions a
+release: 14 / 13 more). The ones that hold now and then take as long as on 1.8.9: a lag switch of 200 ms on a 20 ms line
+12 → 34 s, 1.8.9 30 s. With 400 seeds on the worst lines (300 ms, loss 0.2-4 %) 9 of 2,400 sessions of 1.12.2 are
+confirmed, 2 of 1.8.9. `HeldViewTest`.
+
 ## FakeLagC
 
 Added 2026-11-16. Vape FakeLag Dynamic 300 sends its ticks at ~12 per second for up to 15 s while its backlog grows
@@ -1224,10 +1242,9 @@ and keep-alives are held too (no TCP-order proof like BlinkB's).
 
 **The proof is one layer down.** When the network holds the server's packets, they have not reached the client's
 machine, which acknowledges nothing: the server's kernel keeps them in the socket's send queue. When Slinky holds them,
-the client's kernel received and acknowledged them at once; only the game sits on them. So the plugin reads the
-kernel's TCP table (`/proc/net/tcp`, `tcp6`; Linux) every 100 ms while a player has a transaction unanswered for 400
-ms or more, and calls `LagChecks.kernelAcked` when that player's send queue is empty. BlinkG fails when, at two such
-samples at least 150 ms apart for the same unanswered transaction:
+the client's kernel received and acknowledged them at once; only the game sits on them. So the plugin reads from the
+kernel which transactions the client's machine has acknowledged ("The socket samples" in `pingspoof.md`; Linux). BlinkG
+fails when, at two such samples at least 150 ms apart, an acknowledged transaction is unanswered and:
 
 - it has been unanswered at least **500 ms beyond the floor** (so holds from ~0.8 s on),
 - the client's ticks are still coming (last one within 150 ms: a frozen game handles nothing, ticks included),
@@ -1247,7 +1264,7 @@ forwarding), or that shares its IP with another online player's socket. Not on W
 **Not behind BungeeCord/Velocity:** the proxy owns the client's socket. TCPShield Sentry Tunnel keeps the player's own
 socket (`docs/NETWORK.md`).
 
-**Measured:** traces carry no kernel samples, so BlinkG is 0 on every trace by construction; the unit tests
+**Measured:** traces from before 2026-12-26 carry no kernel samples, so BlinkG is 0 on them by construction; the unit tests
 (`serverPacketsHeldAfterTheClientAcknowledgedThemFailBlinkG`, `downlinkLagFreezesAndShortHoldsAreNotBlinkG`) model
 both sides. It requires more testing. Known false-positive risks: a proxy the detection above misses (e.g. TCPShield
 without IP forwarding and only one player online); a client whose network thread is stuck for half a second while
@@ -1511,6 +1528,21 @@ step, the answers come with the client's ticks.
 | Only the answers held 25 / 40 ms+ after the moves (`ackhold-split`), 40 and 80 ms lines | caught in 4 / 5 of 5 seeds | |
 | Moves and answers held 50-200 ms, transactions before them passed, 20 / 40 ms lines | caught in 5 of 5 seeds | |
 | The same on an 80 ms line | caught in 5 of 5 seeds from 52-75 ms | |
+
+**Ticks that are not sent (2026-12-26, #469).** A 1.9-1.21.1 client sends nothing in an idle tick, so a player who stands
+still at 20 fps shows late pairs without a tick, just as a hold does (`filled` seed 6001948; at 20 fps in step with the
+server up to 27 of 40 simulated sessions of 5 minutes were confirmed). Its frames answer in one go what came since the
+last one: the second answer comes with the first one of the next tick, 35-125 ms after its own first. For a client that
+skips idle ticks such a pair counts only while the ticks it does send (a position every 20th at least, and its attacks)
+show shorter frames: three in a row that did not come with an answer, or one more than 28 ms after the last answer.
+Each speaks for five pairs. Otherwise the pair takes one back when the wait is one frame of a tick's length, as a pair with
+its tick does, and nothing when it is longer. A tick next to the first answer explains a wait of one tick, no longer one: the
+next tick may not have been sent.
+
+| Simulated sessions with a failure | Before | Now |
+|---|---|---|
+| legit, 1.12.2, 20 fps in step, 5 min, a tenth, half or all of the time standing still, uplink jitter 5-25 ms (960) | 308, 212 confirmed | 5, none confirmed |
+| Moves and answers held 50-200 ms, transactions before them passed; 1.12.2 moving, clicking or at a sword's pace while standing still (2,592 sessions of 3 min: confirmed) | 2,499 | 2,500 |
 
 Known false positives: none known; a client whose frames are in step with the server's ticks and whose own ticks fall
 between two answers more than 28 ms apart would be one. Registered for every client version. Alerts and log only (no ban, no mitigation).

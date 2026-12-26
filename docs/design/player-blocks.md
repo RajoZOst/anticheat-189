@@ -48,6 +48,7 @@ place and open blocks by other rules and still read `BlockSync`.
 
 ## Status
 
-Experimental, off by default. `-Dcryon.blocks.shadow=true` runs it beside `BlockSync` and logs every block the two
-disagree on; `-Dcryon.blocks.own=true` lets PredictionA, Phase, Wall and Interact read it. Tested against the vanilla
-client (`docs/PHYSICS-ORACLE.md`, "Blocks changing on the client's time").
+Experimental, on by default for 1.8 clients: PredictionA, Phase, Wall and Interact read it. `client-blocks: false` in
+`config.yml` and a restart turn it off. `-Dcryon.blocks.shadow=true` also compares it with `BlockSync` and logs every
+block the two disagree on. Tested against the vanilla client (`docs/PHYSICS-ORACLE.md`, "Blocks changing on the client's
+time").
