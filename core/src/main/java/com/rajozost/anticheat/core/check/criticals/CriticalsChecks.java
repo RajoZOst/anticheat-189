@@ -379,7 +379,7 @@ public final class CriticalsChecks extends CheckFamily implements PlayerContext.
         lastClock = clock;
         lastNanos = nanos;
         double step = clockStarted ? (nanos - previousNanos) / 1e6D : TICK_MS;
-        if (adjacent) {
+        if (certain) {
             frames.tick(step);
         }
         if (step * MS > FreezeDip.GAP_NANOS) {

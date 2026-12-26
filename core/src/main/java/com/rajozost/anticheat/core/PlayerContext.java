@@ -454,6 +454,7 @@ public final class PlayerContext implements ConnectionEvents, PlayerEvents {
     public void clientSwing(long nanos) {
         clientPackets++;
         if (fightsOnDead(nanos)) {
+            clicks.ignoredSwing();
             return;
         }
         boolean ofAttack = clicks.swing();
