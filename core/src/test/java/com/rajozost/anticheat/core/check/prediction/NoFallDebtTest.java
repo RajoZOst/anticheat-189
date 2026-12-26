@@ -13,6 +13,7 @@ import com.rajozost.anticheat.core.check.CheckType;
 import com.rajozost.anticheat.core.check.Violation;
 import com.rajozost.anticheat.core.movement.PlayerPhysics;
 import com.rajozost.anticheat.core.movement.PredictionWorld;
+import com.rajozost.anticheat.core.version.Protocols;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -26,10 +27,17 @@ class NoFallDebtTest {
     static final class Tower implements PredictionWorld {
         final int height;
         final int floor;
+        final int protocol;
 
-        Tower(int height, int floor) {
+        Tower(int height, int floor, int protocol) {
             this.height = height;
             this.floor = floor;
+            this.protocol = protocol;
+        }
+
+        @Override
+        public int protocol() {
+            return protocol;
         }
 
         @Override
@@ -65,7 +73,11 @@ class NoFallDebtTest {
     }
 
     static Result run(int height, int floor, Mode mode) {
-        Tower w = new Tower(height, floor);
+        return run(height, floor, mode, Protocols.V1_8);
+    }
+
+    static Result run(int height, int floor, Mode mode, int protocol) {
+        Tower w = new Tower(height, floor, protocol);
         Result r = new Result();
         PredictionChecks checks = new PredictionChecks(CheckConfig::defaults, r.violations::add);
         checks.setFallDebt((damage, fallen, jumpBoost) -> {
@@ -76,6 +88,9 @@ class NoFallDebtTest {
         ctx.addListeners(checks);
         ctx.addTickListener((p, nanos) -> checks.drain(w));
         ctx.serverJoinGame(0L, 1);
+        if (Protocols.newerThan18(protocol)) {
+            ctx.clientVersion(0L, protocol);
+        }
         PlayerPhysics client = new PlayerPhysics();
         client.x = 0.5;
         client.y = height;
@@ -87,6 +102,10 @@ class NoFallDebtTest {
         double sentX = 0.5;
         double sentY = height;
         double sentZ = 0.5;
+        double lastX = 0.5;
+        double lastY = height;
+        double lastZ = 0.5;
+        boolean lastReported = true;
         for (int i = 0; i < 200; i++) {
             // Stand still for a few ticks, walk off the pillar towards +z, stand still after landing.
             int forward = i >= 5 && client.z < 3.0 ? 1 : 0;
@@ -113,7 +132,20 @@ class NoFallDebtTest {
                 sentY = client.y;
                 sentZ = client.z;
             }
-            ctx.clientFlying(nanos, hasPos, sentX, sentY, sentZ, true, 0.0F, 0.0F, reported);
+            if (protocol != Protocols.V1_8) {
+                ctx.serverTransaction(nanos - 40_000_000L, 0, (short) (-1 - i), false);
+                ctx.clientTransaction(nanos - 30_000_000L, 0, (short) (-1 - i), true);
+            }
+            // A 1.9+ client sends its look only when it turned, and nothing in an idle tick.
+            boolean moved = sentX != lastX || sentY != lastY || sentZ != lastZ || i == 0;
+            if (protocol == Protocols.V1_8 || moved || reported != lastReported) {
+                ctx.clientFlying(nanos, hasPos && moved || protocol == Protocols.V1_8 && hasPos, sentX, sentY, sentZ,
+                        protocol == Protocols.V1_8 || i == 0, 0.0F, 0.0F, reported);
+            }
+            lastX = sentX;
+            lastY = sentY;
+            lastZ = sentZ;
+            lastReported = reported;
             nanos += 50_000_000L;
         }
         r.owed = checks.owedDamage();
@@ -162,6 +194,21 @@ class NoFallDebtTest {
         assertTrue(count(r, CheckType.PREDICTION_A) > 0, r.violations.toString());
         assertEquals(1, r.debts.size(), r.violations.toString());
         assertTrue(r.debts.get(0)[0] > 0);
+    }
+
+    /** The server deals the fall, so a 1.9+ client owes what a 1.8.9 one does. */
+    @Test
+    void newerClientsOweTheRealFall() {
+        for (int protocol : new int[]{Protocols.V1_9, Protocols.V1_12, Protocols.V1_14, Protocols.V1_18_2,
+                Protocols.V1_21, Protocols.V1_21_5}) {
+            Result legit = run(20, 1, Mode.LEGIT, protocol);
+            assertEquals(0, legit.violations.size(), protocol + " " + legit.violations);
+            assertEquals(0, legit.owed, "protocol " + protocol);
+            Result spoof = run(20, 1, Mode.SPOOF_ALL, protocol);
+            assertTrue(count(spoof, CheckType.GROUNDSPOOF_A) > 5, protocol + " " + spoof.violations);
+            assertEquals(1, spoof.debts.size(), "protocol " + protocol);
+            assertEquals(16, spoof.debts.get(0)[0], "protocol " + protocol);
+        }
     }
 
     @Test

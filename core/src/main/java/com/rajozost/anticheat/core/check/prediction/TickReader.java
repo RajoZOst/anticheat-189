@@ -1,5 +1,6 @@
 package com.rajozost.anticheat.core.check.prediction;
 
+import com.rajozost.anticheat.core.check.SubCheck;
 import com.rajozost.anticheat.core.latency.LatencyTracker;
 import com.rajozost.anticheat.core.movement.ClientFlight;
 import com.rajozost.anticheat.core.movement.ClientTick;
@@ -80,6 +81,9 @@ final class TickReader {
         t.pending = (flags & TickQueue.TELEPORT_PENDING) != 0;
         if ((flags & TickQueue.FORGET) != 0) {
             checks.predictor.forget();
+        }
+        if ((flags & TickQueue.NAMED) != 0) {
+            checks.rules(SubCheck::forget);
         }
         t.protocol = world.protocol();
         t.ghosts = ring.ghosts[i] & 0xFF;
@@ -213,6 +217,10 @@ final class TickReader {
                 t.noJudge = true;
             }
         }
+        t.besideVehicle = !t.unknown && !t.exact && !Double.isNaN(lastX) && !world.alone(
+                lastX - PlayerPhysics.HALF_WIDTH - VEHICLE_REACH, lastY - VEHICLE_CONTACT,
+                lastZ - PlayerPhysics.HALF_WIDTH - VEHICLE_REACH, lastX + PlayerPhysics.HALF_WIDTH + VEHICLE_REACH,
+                lastY + PlayerPhysics.HEIGHT + VEHICLE_CONTACT, lastZ + PlayerPhysics.HALF_WIDTH + VEHICLE_REACH);
         if (t.exact) {
             lastX = t.x;
             lastY = t.y;

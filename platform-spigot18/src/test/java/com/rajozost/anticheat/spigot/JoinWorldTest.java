@@ -29,7 +29,7 @@ class JoinWorldTest {
     }
 
     private Session session(boolean judged) {
-        Session session = new Session(user, false, -1, 0.0F, new LegacyEngine());
+        Session session = new Session(user, false, -1, 0.0F, true, new LegacyEngine());
         if (judged) {
             session.register(new PredictionChecks(CheckConfig::defaults, v -> { }));
         }

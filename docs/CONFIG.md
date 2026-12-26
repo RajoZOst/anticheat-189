@@ -66,9 +66,9 @@ must follow the project migration policy.
 
 | Key | Shipped default | Meaning and range | Runtime reader |
 | --- | --- | --- | --- |
-| `client-version.kick` | `true` | Whether the version gate rejects 1.9+ clients; boolean. | `VersionGate` |
+| `client-version.kick` | `false` | Whether the version gate rejects 1.9+ clients; boolean. | `VersionGate` |
 | `client-version.kick-unknown` | `true` | Reject unknown negotiated versions; boolean. | `VersionGate` |
-| `client-version.kick-message` | `"&cThis server only allows Minecraft 1.8.9 and 1.7.10.\n&7You joined with %version%. Switch version and join again."` | Rejection message; text, & color codes, literal \n for newline, %version% placeholder. | `VersionGate` |
+| `client-version.kick-message` | `"&cThis server does not allow your Minecraft version.\n&7You joined with %version%. Switch to 1.8.9 and join again."` | Rejection message; text, & color codes, literal \n for newline, %version% placeholder. | `VersionGate` |
 
 ## `alerts`
 
@@ -76,6 +76,8 @@ must follow the project migration policy.
 | --- | --- | --- | --- |
 | `alerts.cooldown-ms` | `0` | Minimum interval for the same player/check staff alert; nonnegative milliseconds; log retains failures. | `ServerSettings` |
 | `alerts.technical` | `false` | `false`: alerts in plain words, technical details on hover. `true`: one technical line in chat; boolean. The console always has the technical line. | `ServerSettings` |
+| `alerts.discord-webhook` | `""` | Discord webhook that gets the flags (player names included), except for checks with `alerts: false`; `alerts.cooldown-ms` does not apply. Empty sends nothing. Secret: never logged. | `DiscordFlags` |
+| `alerts.discord-group-seconds` | `10` | A player's flags within this time become one Discord message; 2–300 seconds. | `DiscordFlags` |
 
 ## `rating`
 
@@ -106,10 +108,11 @@ must follow the project migration policy.
 
 | Key | Shipped default | Meaning and range | Runtime reader |
 | --- | --- | --- | --- |
-| `mitigation.validate-hits` | `true` | Refuse hits through walls; boolean. Refusing hits by reach and aim is not active yet, whatever is set. | `ServerSettings` |
+| `mitigation.validate-hits` | `true` | Judge every hit of a 1.8 client on the server and refuse those that miss, reach too far, go through walls or land only where the target no longer was; boolean. Experimental. | `ServerSettings` |
 | `mitigation.cancel-impossible-hits` | `true` | Reject proven impossible hits; boolean. | `ServerSettings` |
 | `mitigation.cancel-lagged-hits` | `true` | Reject proven lagged hits; boolean. | `ServerSettings` |
 | `mitigation.sword-block-fix` | `true` | End stale sword blocks on relevant actions; boolean. | `ServerSettings` |
+| `mitigation.sword-wear-waits` | `true` | Send the wear of a 1.7/1.8 client's sword after its block instead of in it, so every block ends with the client's own release; boolean. | `ServerSettings` |
 | `mitigation.item-use-fix` | `true` | End a meal, drink or bow draw the server goes on with when the player attacks in it; boolean. | `ServerSettings` |
 | `mitigation.cancel-hits` | `true` | Allow configured combat-check hit cancellation; boolean. | `ServerSettings` |
 | `mitigation.cancel-hits-ms` | `2000` | Cancellation duration; nonnegative milliseconds. | `ServerSettings` |
@@ -121,9 +124,9 @@ must follow the project migration policy.
 | `mitigation.setback-loop.window-seconds` | `5` | Only setbacks sent within this window count toward the limit; ≥0 seconds, 0 = all since the last processed one. | `SetbackRules` |
 | `mitigation.setback-resync-blocks` | `true` | Before each setback's `S08`, send the world's 3x3x3 around the target again (`S22`; settled blocks stay settled via `BlockSync.resent`; ghosts and moving pistons skipped); boolean. | `WallService` |
 | `mitigation.setback-keep-rotation` | `true` | Setbacks (safe position, PredictionA, Blink) send their `S08` with relative yaw/pitch 0, so the client keeps its own look instead of snapping to the server's last known rotation; not for 1.7 clients; boolean. | `WallService`, `OutboundBridge` |
-| `mitigation.setback-newer-clients` | `false` | The movement checks set 1.9-1.21 clients (ViaVersion) back too; off: they only flag them; boolean. | `ServerSettings` |
 | `mitigation.timer-drop` | `true` | Drop proven excess TimerA ticks; boolean. | `ServerSettings` |
 | `mitigation.blink-setback` | `true` | Allow configured Blink setbacks; boolean. | `ServerSettings` |
+| `mitigation.newer-clients` | `true` | Stop cheating 1.9+ clients (ViaVersion) as 1.8.9 ones: setbacks, cancelled hits, dropped ticks; off: only flag them; boolean. | `ServerSettings` |
 
 ## `velocity-probe`
 
@@ -195,6 +198,14 @@ must follow the project migration policy.
 | Key | Shipped default | Meaning and range | Runtime reader |
 | --- | --- | --- | --- |
 | `drain-threads` | `"auto"` | auto or 0–16 workers, clamped; 0 means main thread only. Restart required. | `AntiCheatPlugin` |
+
+## `client-blocks`
+
+[Each client's own blocks](design/player-blocks.md).
+
+| Key | Shipped default | Meaning and range | Runtime reader |
+| --- | --- | --- | --- |
+| `client-blocks` | `true` | PredictionA, Phase, Wall and Interact read the blocks each 1.8 client has (experimental); boolean. Restart required. | `AntiCheatPlugin` |
 
 ## `local-network-test`
 
@@ -278,7 +289,7 @@ must follow the project migration policy.
 | --- | --- | --- | --- |
 | `migrations.knockback-displace-off` | `true` | Internal completed-migration marker; boolean, do not edit. | `ConfigMigrations` |
 | `migrations.short-config` | `true` | Internal sparse-config migration marker; boolean, do not edit. | `CheckFileValues` |
-| `migrations.client-version-kick` | `true` | Internal version-gate migration marker; boolean, do not edit. | `ConfigMigrations` |
+| `migrations.client-version-let-in` | `true` | Internal version-gate migration marker; boolean, do not edit. | `ConfigMigrations` |
 | `migrations.prediction-a-setback` | `true` | Internal setback migration marker; boolean, do not edit. | `ConfigMigrations` |
 | `migrations.cancel-hits-on` | `true` | Internal hit cancellation migration marker; boolean, do not edit. | `ConfigMigrations` |
 | `migrations.anti-esp-names-on` | `true` | Internal name-shield migration marker; boolean, do not edit. | `ConfigMigrations` |

@@ -231,8 +231,8 @@ final class SettingsPages {
                 "Click to turn " + (cancelHits ? "off" : "on"), stat("Status", onOff(cancelHits))), cancelHits));
         boolean validate = checks.settings().validateHits();
         out.put(SETTINGS_VALIDATE_HITS, glow(button(Material.IRON_SWORD, 0, "Server decides hits",
-                "Hits through full blocks (WallA/WallC) are cancelled. Recomputing reach and aim for every hit on the"
-                        + " server is not active yet: it requires more testing.",
+                "Every hit of a 1.8 client is computed again on the server. One that misses, reaches too far or goes"
+                        + " through full blocks never lands. Experimental.",
                 "Click to turn " + (validate ? "off" : "on"), stat("Status", onOff(validate))), validate));
         boolean laggedHits = checks.settings().cancelLaggedHits();
         out.put(SETTINGS_CANCEL_LAGGED_HITS, glow(button(Material.INK_SACK, laggedHits ? 10 : 1,

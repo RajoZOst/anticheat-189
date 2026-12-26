@@ -97,6 +97,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * raise violations in their expected checks, and fail no attack at all in a Reach/Hitbox check listed as {@code !ID}
  * (the hits must not be blamed on the wrong cheat). A legit trace listing {@code ~Family} was recorded with that
  * family's cheat on (an autoclicker in a legit fight): that family may fail it, every other may not. One listing
+ * {@code ?Family} is of no use for that family: nobody knows whether its cheat was on. One listing
  * {@code ?ID} is unclear for that check: it may fail the trace, but not confirm it. Only the timer traces used a
  * timer, so no other trace may fail a timer check. WallA and WallC (and the hit gate of server-side hit validation) replay only traces with blocks (from
  * 2026-11-17, {@link TraceBlockView}): legit ones may not fail or refuse a single attack. WallB
@@ -247,6 +248,10 @@ class CorpusTest {
 
         void summary(String line);
 
+        /** Attacks the plugin would have refused. */
+        default void refusedHits(int atArrival, int lagged, int held, long walls) {
+        }
+
         /**
          * The client's protocol. A 1.9+ client (ViaVersion) is wired as {@code CheckRegistry.attach} wires one: its
          * combat without the edge interpretations and without mobs, and only the checks registered for it count
@@ -263,8 +268,8 @@ class CorpusTest {
 
     /**
      * The checks {@code CheckRegistry.attach} registers for a 1.9+ client (ViaVersion): its version branches
-     * ({@code Punisher.VIA_FLAG_ONLY}) next to Reach, Hitbox, Misplace, Client and Crasher. Keep in step with that
-     * method; what a class does not judge for the version (CriticalsC, InventoryWalkD from 1.13) it leaves out itself.
+     * next to Reach, Hitbox, Misplace, Client and Crasher. Keep in step with that method; what a class does not judge
+     * for the version (CriticalsC, InventoryWalkD from 1.13) it leaves out itself.
      */
     static boolean registeredForVia(CheckType t) {
         switch (t.family()) {
@@ -431,6 +436,7 @@ class CorpusTest {
         int[] cancelled = new int[1];
         int[] laggedHits = new int[1];
         int[] stalledHits = new int[1];
+        int[] heldHits = new int[1];
         HitValidator validator = new HitValidator(cfg);
         boolean[] stateKnown = new boolean[1];
         try (InputStream in = new BufferedInputStream(source.open())) {
@@ -624,11 +630,14 @@ class CorpusTest {
                 public void clientAttack(long nanos, int entityId) {
                     super.clientAttack(nanos, entityId);
                     // Runs right after the context saw the attack: would the plugin have cancelled it?
-                    if (ctx.lastAttackPointExcess() > 0) {
+                    if (ctx.lastAttackPointExcess() > 0 && !ctx.skipsTicks()) {
                         cancelled[0]++;
                     }
                     if (lag.laggedHit(ctx, nanos)) {
                         laggedHits[0]++;
+                    }
+                    if (lag.heldHit(ctx, nanos)) {
+                        heldHits[0]++;
                     }
                     if (ctx.answersStalled(nanos)) {
                         stalledHits[0]++;
@@ -666,7 +675,7 @@ class CorpusTest {
         summary.append(String.format("; blocks recorded: %d judged WallA, %d WallD; wall gate %d hits, refused wall %d, aim %d",
                 walls.judged(CheckType.WALL_A), walls.judged(CheckType.WALL_D), wallGate[0], wallGate[1], wallGate[2]));
         summary.append("; cancelled at arrival ").append(cancelled[0]).append(", lagged hits ").append(laggedHits[0])
-                .append(", stalled hits ").append(stalledHits[0]);
+                .append(", stalled hits ").append(stalledHits[0]).append(", held hits ").append(heldHits[0]);
         summary.append(", validated hits refused reach ").append(validator.refusedReach()).append(" hitbox ")
                 .append(validator.refusedHitbox()).append(" backtrack ").append(validator.refusedBacktrack());
         summary.append(firstAlertAt[0] < 0 ? "; no alert" : "; first alert at attack " + firstAlertAt[0]
@@ -676,6 +685,7 @@ class CorpusTest {
                 maxTrust[0] * 100.0D, fastest[1], fastest[0]));
         summary.append("; strictness step max ").append(maxStep[0]).append('/').append(AdaptiveStrictness.STEPS);
         if (probe != null) {
+            probe.refusedHits(cancelled[0], laggedHits[0], heldHits[0], wallGate[1] + wallGate[2]);
             probe.summary(summary.toString());
             return;
         }
@@ -726,7 +736,7 @@ class CorpusTest {
             assertEquals(0, stalledHits[0], "a legit attack would have been cancelled while its answers stalled");
             assertEquals(0, wallGate[1] + wallGate[2], "the wall gate would have refused a legit hit");
             for (CheckType t : CheckType.values()) {
-                if (t.family().equals("Timer") || cheatFamily(expected, t)) {
+                if (t.family().equals("Timer") || cheatFamily(expected, t) || unknownFamily(expected, t)) {
                     continue;
                 }
                 if (mayFail(expected, t)) {
@@ -770,8 +780,20 @@ class CorpusTest {
      * otherwise legit fight), so that family may fail it and every other family may not.
      */
     static boolean cheatFamily(String expected, CheckType t) {
+        return lists(expected, '~', t.family());
+    }
+
+    /**
+     * {@code ?Family} in a legit or pending trace's expected column: nobody knows whether that family's cheat was on, so
+     * its flags there are neither false flags nor detections.
+     */
+    static boolean unknownFamily(String expected, CheckType t) {
+        return lists(expected, '?', t.family());
+    }
+
+    private static boolean lists(String expected, char mark, String family) {
         for (String id : expected.split(",")) {
-            if (id.length() == t.family().length() + 1 && id.charAt(0) == '~' && id.endsWith(t.family())) {
+            if (id.length() == family.length() + 1 && id.charAt(0) == mark && id.endsWith(family)) {
                 return true;
             }
         }

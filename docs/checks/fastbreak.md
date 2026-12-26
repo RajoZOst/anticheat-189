@@ -61,7 +61,7 @@ time passes), an instant START in between, a tool taken out only for the FINISH.
 
 ## 1.9+ clients (2026-12-22, #303)
 
-Only flags (`docs/CLIENT-1.9.md`, Interact, FastBreak, AutoTool and Nuker). Damage per tick is 1.8.9's; where the
+`docs/CLIENT-1.9.md`, Interact, FastBreak, AutoTool and Nuker. Damage per tick is 1.8.9's; where the
 release's tool or hardness breaks faster (pickaxe on stone buttons and infested blocks, axe on wooden buttons, pickaxe
 on pistons and hoe on leaves, sponge and hay from 1.16, shears on vines from 1.16.2; pistons 1.5 hard from 1.16) the
 faster one counts (`BreakSpeed.modernStrength/modernHardness`). A 1.9+ client sends START before the click's swing and

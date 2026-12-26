@@ -218,7 +218,7 @@ Idea: the frame-order argument is the same one BlinkA uses (an answer's place be
 
 The critical is still the 1.8 server's: in the air with a fall above 0, both from the client's movement packets. The
 1.9+ client's own rule (charge above 0.9, not sprinting) only draws particles, so the attack charge plays no part. What
-changes is what a vanilla client of the release sends (`docs/CLIENT-1.9.md`). Only flags (`Punisher.viaFlagOnly`).
+changes is what a vanilla client of the release sends (`docs/CLIENT-1.9.md`).
 
 - **C**: not judged. A fall of a client that skips ticks has no exact length, and its timer is TimerA-C's.
 - **D**: the same frame order (answers at the start of a frame, clicks before the tick's movement). An attack's

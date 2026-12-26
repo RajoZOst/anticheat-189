@@ -23,6 +23,10 @@ public final class SubCheck {
     /** Events the rule judged, whatever came of it (tests and trace statistics); the rule counts them itself. */
     public long judged;
     private double buffer;
+    /** How often {@link #forget} was called. */
+    private volatile int forgets;
+    /** How often it had been called when the buffer was counted: a buffer from before the last call is void. */
+    private int counted;
     private int violations;
     private long failures;
     private int quietConfirmations;
@@ -87,7 +91,14 @@ public final class SubCheck {
      * never lowers the buffer (minus infinity would leave it there for the rest of the session).
      */
     private void add(CheckSettings s, double weight) {
-        buffer = Math.min(2.0D * s.threshold, buffer + (weight == weight ? Math.max(0.0D, weight) : 2.0D));
+        int now = forgets;
+        buffer = Math.min(2.0D * s.threshold, held(now) + (weight == weight ? Math.max(0.0D, weight) : 2.0D));
+        counted = now;
+    }
+
+    /** The buffer as of {@code now} calls of {@link #forget}: whoever changes it reads that number once. */
+    private double held(int now) {
+        return counted == now ? buffer : 0.0D;
     }
 
     public void pass(CheckSettings s) {
@@ -145,7 +156,18 @@ public final class SubCheck {
 
     /** Before a failure that also counts in a buffer of its own: this one holds at least what that one does. */
     public void atLeast(SubCheck other) {
-        buffer = Math.max(buffer, other.buffer);
+        int now = forgets;
+        buffer = Math.max(held(now), other.buffer());
+        counted = now;
+    }
+
+    /**
+     * What the rule counted so far was no failure of this client's release ({@link LateVersion}): the next one counts
+     * from an empty buffer. It may be called on another thread than the rule's, always the same one: nothing else
+     * writes the number, so a rule in the middle of a failure cannot undo it.
+     */
+    public void forget() {
+        forgets++;
     }
 
     /**
@@ -194,11 +216,11 @@ public final class SubCheck {
     /** True if the rule is on and its buffer is at the threshold; for a rule that knows its settings. */
     public boolean confirmed() {
         CheckSettings s = settings();
-        return s.enabled && buffer >= s.threshold;
+        return s.enabled && buffer() >= s.threshold;
     }
 
     public double buffer() {
-        return buffer;
+        return held(forgets);
     }
 
     public int violations() {

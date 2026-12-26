@@ -7,7 +7,7 @@ run once a day on `main` (`daily.yml`), and by hand on a branch that touches 1.9
 servers.
 
 ```
-LIVE_TEST=1 ./gradlew :live-test:test -Dlive.java=/path/to/java8/bin/java          # 46 bots, 60 s
+LIVE_TEST=1 ./gradlew :live-test:test -Dlive.java=/path/to/java8/bin/java          # 50 bots, 60 s
 LIVE_TEST=1 ./gradlew :live-test:test -Dlive.scenario=perf -Dlive.java=...          # B4: platform CPU
 LIVE_TEST=1 ./gradlew :live-test:test -Dlive.scenario=lag -Dlive.java=...           # setbacks under lag, 29 bots
 LIVE_TEST=1 ./gradlew :live-test:test -Dlive.scenario=vialag -Dlive.java17=...      # 1.12.2-1.21.4 bots, lag, setbacks on
@@ -83,6 +83,8 @@ at `LOWEST` priority of `PlayerJoinEvent` (like a spawn plugin, before the join'
 | CheatVelocity | ignores own S12 (hit by VeloHitter) | PredictionA |
 | CheatAura | swings at two players at once | KillAuraA, HitboxA |
 | CheatGhostEater | eats golden apples, flicks the slot out and back, hits meanwhile | KillAuraE, and no meal with a landed hit finished (`item-use-fix`) |
+| LegitCritBlocker | a crit on every jump and a sword block after it, with a sword that wears | 0 flags, 15+ blocks, and at most one in ten ended by a slot packet (`sword-wear-waits`) |
+| CheatNoRelease | the same, but never says that the use key is up again | PredictionA, BadPacketsG, KillAuraE or AutoBlockA, confirmed before the third release it keeps back |
 | LegitEater | a Fighter that eats a golden apple between two exchanges | 0 flags, 4+ apples eaten |
 | CheatWallAura | hits a dummy in a stone cell through the wall (2 s old at the start), and clicks the wall and starts and cancels digs at it in between (`Bot.dig`) | WallA |
 | CheatPaintAura | hits a dummy behind a painting that hangs over a doorway | WallB/E |
@@ -103,7 +105,7 @@ at `LOWEST` priority of `PlayerJoinEvent` (like a spawn plugin, before the join'
 | LegitPlatform | no input, steady 19 fps; every 6 s a teleport and the platform under it in one server tick, then down again and the platform taken away | 0 flags, 12+ commands (#422) |
 | LegitFloor | walks in small circles; every 4 s to a new place, where the console then takes the ground away (`/fill`: no block event, sent to the client a server tick later) | 0 flags, 12+ commands |
 
-Dummies (ReachDummy, SprintDummy, VeloHitter, AuraDummyA/B, WallDummy, PaintDummy, BaitDummy) are legit and must stay at 0 too. A
+Dummies (CritDummy, NoReleaseDummy, ReachDummy, SprintDummy, VeloHitter, AuraDummyA/B, WallDummy, PaintDummy, BaitDummy) are legit and must stay at 0 too. A
 creeping phase (0.05 a tick into the wall) is no test: vanilla's own check already pulls any box deeper than 0.0625 back.
 
 **Sunken bots.** After its teleport a bot sinks until its chunk arrives, and the server puts it back. Now and then one
@@ -193,7 +195,7 @@ Remove an entry with its fix (#173, the sprint-sized PredictionA failure on a le
 ### 1.9-1.21 clients (`-Dlive.scenario=vialag`, #370)
 
 The same rules for 1.12.2, 1.16.5, 1.20.1 and 1.21.4 bots through ViaVersion, on the Java 17 server, with
-`mitigation.setback-newer-clients: true` (off by default): 84 bots, per release a legit walker, fighter, target and
+the shipped config: 84 bots, per release a legit walker, fighter, target and
 builder at 100, 200 and 300 ms, and Speed, Glide, Timer, Phase and anti-knockback (the fixed pair) each next to its twin.
 Also fails when a bot and the server end more than 0.05 apart (`APART`), when no setback kept a cheat's look, or when a
 teleport reaches the bot with motion or a half relative look (`ModernBot.position21`). Report:
@@ -344,7 +346,10 @@ Profiling the server: async-profiler (`asprof -d 28 -e itimer -i 1ms -t -o colla
 
 `-Dlive.scenario=api`: LiveHelper's `liveapi` uses Cryon's API as another plugin would ([API.md](API.md)). A flying bot is flagged
 and set back; exempt from `Movement` it is neither; afterwards it is flagged again, and the plugin stops its setbacks and
-then its ban. Every event must come on the main thread.
+then its ban. Every event must come on the main thread, and every setback told is one teleport by Cryon. The server puts
+the bot back a few times too, with the same cause: those are told apart by the code that called, are not counted and stand in
+the console as `LIVEAPI other teleport`; a teleport by the helper itself (`liveapi teleport`) checks that before the flight. A
+failure shows the console since the step began.
 
 ## Anti-ESP (`LiveShieldTest`)
 

@@ -44,7 +44,7 @@ final class BukkitPredictionWorld implements PredictionWorld, BlockSync.StartBre
     private Player player;
     private World world;
     private BlockSync sync;
-    /** The client's own blocks ({@link OwnBlocks}), or null. */
+    /** The client's own blocks, or null where they are not followed; {@link #own} where the checks read them. */
     private OwnBlocks ownWorld;
     private PlayerBlocks own;
     private long now;
@@ -154,7 +154,7 @@ final class BukkitPredictionWorld implements PredictionWorld, BlockSync.StartBre
 
     void use(Player player, BlockSync sync, OwnBlocks ownWorld, ClientBorder clientBorder, long now) {
         this.ownWorld = ownWorld;
-        this.own = ownWorld == null ? null : ownWorld.blocks;
+        this.own = ownWorld != null && ownWorld.used ? ownWorld.blocks : null;
         this.clientBorder = clientBorder;
         borderRead = false;
         this.player = player;
@@ -530,9 +530,16 @@ final class BukkitPredictionWorld implements PredictionWorld, BlockSync.StartBre
      */
     @Override
     public boolean columnLoaded(int x, int z) {
-        if (OwnBlocks.READ && own != null) {
-            return own.column(x, z, acked, tickNanos) != PlayerBlocks.EMPTY;
-        }
+        return own != null ? own.column(x, z, acked, tickNanos) != PlayerBlocks.EMPTY : columnSynced(x, z);
+    }
+
+    @Override
+    public boolean columnInFlight(int x, int z) {
+        return own != null && own.column(x, z, acked, tickNanos) == PlayerBlocks.MAYBE;
+    }
+
+    /** {@link #columnLoaded} as {@link BlockSync} has it. */
+    private boolean columnSynced(int x, int z) {
         long key = (long) (x >> 4) << 32 | ((z >> 4) & 0xFFFFFFFFL);
         if (columnGeneration != generation || columnKey != key) {
             columnGeneration = generation;
@@ -544,12 +551,12 @@ final class BukkitPredictionWorld implements PredictionWorld, BlockSync.StartBre
 
     @Override
     public long decidedBy(int x, int y, int z) {
-        return OwnBlocks.READ && own != null ? own.decidedBy(x, y, z, acked, tickNanos) : 0L;
+        return own != null ? own.decidedBy(x, y, z, acked, tickNanos) : 0L;
     }
 
     @Override
     public long columnDecidedBy(int x, int z) {
-        return OwnBlocks.READ && own != null ? own.columnDecidedBy(x, z, acked, tickNanos) : 0L;
+        return own != null ? own.columnDecidedBy(x, z, acked, tickNanos) : 0L;
     }
 
     private int columnGeneration = -1;
@@ -609,28 +616,34 @@ final class BukkitPredictionWorld implements PredictionWorld, BlockSync.StartBre
     }
 
     private int read(int x, int y, int z, boolean untouched) {
-        int state = readSync(x, y, z, untouched);
-        if (BlocksShadow.ON && own != null && y >= 0 && y < 256 && (untouched || columnLoaded(x, z))
-                && !(recent.changedByOther(world, x, y, z, now, self) && recent.pistonOnly(world, x, y, z))) {
-            BlocksShadow.compare(own, player.getName(), x, y, z, state, acked, tickNanos);
-        }
-        return state;
-    }
-
-    @SuppressWarnings("deprecation") // 1.8 sends id << 4 | data; Bukkit 1.8 still names blocks by both
-    private int readSync(int x, int y, int z, boolean untouched) {
         if (y < 0 || y > 255) {
             // World.getBlockState: air outside World.isValid, on the client as on the server.
             return 0;
         }
-        if (OwnBlocks.READ && own != null
-                && !(recent.changedByOther(world, x, y, z, now, self) && recent.pistonOnly(world, x, y, z))) {
-            int state = own.state(x, y, z, acked, tickNanos);
+        boolean piston = ownWorld != null && recent.changedByOther(world, x, y, z, now, self)
+                && recent.pistonOnly(world, x, y, z);
+        int state;
+        if (own == null) {
+            state = readWorld(x, y, z, untouched, untouched || columnSynced(x, z));
+        } else if (piston) {
+            boolean loaded = untouched || columnLoaded(x, z);
+            timeDependent |= !loaded;
+            state = readWorld(x, y, z, untouched, loaded);
+        } else {
+            state = own.state(x, y, z, acked, tickNanos);
             timeDependent |= own.timed();
-            return state;
         }
-        if (!untouched && !columnLoaded(x, z)) {
-            timeDependent |= OwnBlocks.READ;
+        if (BlocksShadow.ON && ownWorld != null && !piston && (untouched || columnSynced(x, z))) {
+            BlocksShadow.compare(ownWorld.blocks, player.getName(), x, y, z,
+                    own == null ? state : readWorld(x, y, z, untouched, true), acked, tickNanos);
+        }
+        return state;
+    }
+
+    /** The world's block, or what {@link BlockSync} says the client has instead; air where no column is {@code loaded}. */
+    @SuppressWarnings("deprecation") // 1.8 sends id << 4 | data; Bukkit 1.8 still names blocks by both
+    private int readWorld(int x, int y, int z, boolean untouched, boolean loaded) {
+        if (!loaded) {
             return 0;
         }
         if (!world.isChunkLoaded(x >> 4, z >> 4)) {

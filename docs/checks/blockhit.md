@@ -119,7 +119,7 @@ legit block-hitter on a line that loses packets, can validate both.
 ## 1.9+ clients (from 2026-12-22)
 
 They block with what ViaVersion gives them (a shield up to 1.21.3, the sword from 1.21.4; `docs/checks/autoblock.md`)
-and cannot attack while they do either. Only flags. A 1.9-1.21.1 client that stands and blocks sends no flying packet,
+and cannot attack while they do either. A 1.9-1.21.1 client that stands and blocks sends no flying packet,
 so a gap between those is no hold. For a client that skips idle ticks the hold is a silence of everything: it answers
 the server's transaction every tick, moving or not. ViaVersion's idle packets are not the client's and do not end one.
 

@@ -1,6 +1,5 @@
 package com.rajozost.anticheat.spigot;
 
-import com.rajozost.anticheat.core.check.Mitigation;
 import com.rajozost.anticheat.core.check.CheckType;
 import com.rajozost.anticheat.core.punish.SetbackGovernor;
 import org.bukkit.configuration.ConfigurationSection;
@@ -16,7 +15,7 @@ final class SetbackRules {
     static final double DEFAULT_WINDOW_SECONDS = 5.0D;
 
     static final SetbackRules DEFAULT = new SetbackRules(DEFAULT_MAX_UNANSWERED,
-            (long) (DEFAULT_WINDOW_SECONDS * 1e9), true, true, false);
+            (long) (DEFAULT_WINDOW_SECONDS * 1e9), true, true);
 
     /**
      * At most this many setbacks the client has not processed (answered, or moved on past the transaction after it
@@ -32,27 +31,12 @@ final class SetbackRules {
      * server's last known rotation ({@link com.rajozost.anticheat.core.punish.SetbackRotation}). Not for 1.7 clients.
      */
     final boolean keepRotation;
-    /**
-     * The movement checks set 1.9+ clients back too ({@code mitigation.setback-newer-clients}). Off: they only flag
-     * them, as every check that judges a newer client ({@link Punisher#viaFlagOnly(String)}).
-     */
-    final boolean newerClients;
 
-    SetbackRules(int maxUnanswered, long windowNanos, boolean resyncBlocks, boolean keepRotation,
-            boolean newerClients) {
+    SetbackRules(int maxUnanswered, long windowNanos, boolean resyncBlocks, boolean keepRotation) {
         this.maxUnanswered = maxUnanswered;
         this.windowNanos = windowNanos;
         this.resyncBlocks = resyncBlocks;
         this.keepRotation = keepRotation;
-        this.newerClients = newerClients;
-    }
-
-    /**
-     * Whether a check that only flags 1.9+ clients sets one back anyway ({@link #newerClients}). Never on a modern
-     * server (one without {@code fullPlatform}), where no check acts yet.
-     */
-    boolean setsBackNewer(Mitigation kind, boolean fullPlatform) {
-        return newerClients && fullPlatform && kind == Mitigation.SETBACK;
     }
 
     /**
@@ -157,7 +141,6 @@ final class SetbackRules {
                 DEFAULT_WINDOW_SECONDS));
         return new SetbackRules(max, (long) (window * 1e9),
                 file.getBoolean("mitigation.setback-resync-blocks", true),
-                file.getBoolean("mitigation.setback-keep-rotation", true),
-                file.getBoolean("mitigation.setback-newer-clients", false));
+                file.getBoolean("mitigation.setback-keep-rotation", true));
     }
 }

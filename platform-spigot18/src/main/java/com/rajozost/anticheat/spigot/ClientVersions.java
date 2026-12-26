@@ -124,8 +124,7 @@ final class ClientVersions {
             if (client != null) {
                 client.onVersion(session.context(), protocol, name, judged
                         ? "through ViaRewind on the proxy (" + source + "): every check judges it"
-                        : "through ViaVersion on the proxy (" + source + "): the server set it up as 1.8, so only"
-                        + " the Client checks and ReachA/B, HitboxA/B judge it");
+                        : "through ViaVersion on the proxy (" + source + "): judged by its own version's rules");
             }
             if (!judged) {
                 gate.onLateVersion(session);

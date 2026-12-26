@@ -29,8 +29,9 @@ final class InfoCommand {
         this.checks = checks;
     }
 
-    /** What judges a 1.9+ client (version branches, {@code Session.fullChecks()} false). */
-    private static final String VIA_CHECKS = "every check family (flag only)";
+    private String flagOnly(Session session) {
+        return checks.punisher().stops(session) ? "" : " (flag only)";
+    }
 
     /** {@code verbose}, {@code v} or {@code all} after the player name. */
     static boolean verbose(String arg) {
@@ -49,10 +50,9 @@ final class InfoCommand {
         sender.sendMessage(ChatColor.AQUA + ctx.name() + ChatColor.WHITE + " (client "
                 + (session.versionPending() ? "1.8.x, waiting for the proxy to name the version"
                 : session.nativeClient() ? "1.8.x" : session.versionMisjudged()
-                ? version + " via ViaVersion on the proxy, every check family but KeepSprint"
-                        + " (flag only)"
+                ? version + " via ViaVersion on the proxy, every check but KeepSprint" + flagOnly(session)
                 : session.fullChecks() ? version + " via ViaRewind, all checks"
-                : version + ", via-translated, " + VIA_CHECKS
+                : version + ", via-translated, all checks" + flagOnly(session)
                 + (ctx.skipsTicks() ? ", skips idle ticks" : "")
                 + (ctx.keys().inputReported() ? ", keys read (" + ctx.keys().inputPackets()
                 + " input packets; JumpA, InventoryWalkC"
@@ -83,7 +83,7 @@ final class InfoCommand {
                 + ", impossible hits cancelled " + session.penalties.cancelledAttacks());
         HitHold hold = session.hitHold();
         sender.sendMessage(ChatColor.WHITE + " hit validation "
-                + (!checks.settings().validateHits() ? "off" : HitHoldBridge.HOLD ? "on" : "walls only (holding hits is not active)")
+                + (checks.settings().validateHits() ? "on" : "off")
                 + ": hits passed " + hold.passed + ", refused reach " + hold.refusedReach + ", hitbox "
                 + hold.refusedHitbox + ", backtrack " + hold.refusedBacktrack + ", wall " + hold.refusedWall + ", aimed through a wall " + hold.refusedAim
                 + ", no tick end " + hold.refusedOverflow);

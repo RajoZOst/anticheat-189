@@ -34,13 +34,16 @@ final class Alerts {
     private final ConcurrentHashMap<UUID, long[]> lastAlert = new ConcurrentHashMap<>();
     /** Per player: when each kind of flag was last explained (network threads). */
     private final ConcurrentHashMap<UUID, Map<FlagTexts.Text, Long>> explained = new ConcurrentHashMap<>();
-    private final FlagTexts texts = FlagTexts.load();
+    private final FlagTexts texts;
+    private final DiscordFlags discord;
     private final Set<UUID> alertsMuted = ConcurrentHashMap.newKeySet();
 
-    Alerts(JavaPlugin plugin, RuleSettings rules, ServerSettings settings) {
+    Alerts(JavaPlugin plugin, RuleSettings rules, ServerSettings settings, FlagTexts texts, DiscordFlags discord) {
         this.plugin = plugin;
         this.rules = rules;
         this.settings = settings;
+        this.texts = texts;
+        this.discord = discord;
     }
 
     /** One violation as the alert shows it: its severity, how likely it is real, the connection, the player's rating. */
@@ -74,6 +77,7 @@ final class Alerts {
         if (!rules.config().get(v.check).alerts) {
             return;
         }
+        discord.flag(v, f);
         long[] last = lastAlert.computeIfAbsent(v.player, k -> new long[2 * Check.values().length]);
         // One cooldown per check, whichever of its rules fired, but a weak flag never hides a confirmed one.
         int i = 2 * Check.of(v.check).ordinal() + (v.confirmed ? 1 : 0);

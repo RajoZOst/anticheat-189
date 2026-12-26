@@ -25,6 +25,7 @@ import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.function.ToLongFunction;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -95,6 +96,9 @@ class ModernMovementChecksTest {
         sim.run();
         out.sim = sim;
         out.prediction = prediction;
+        if (cheat == Cheat.NONE) {
+            assertEquals(0L, prediction.owedDamage(), protocol + " seed " + seed + ": fall damage for a legit client");
+        }
         if (sim.itemUse) {
             System.out.println(String.format("MODERN use %s %d seed %d uses %d using %d stops %d starts %d | "
                             + "PredictionA judged %d %s %s", cheat, protocol,

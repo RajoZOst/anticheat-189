@@ -4,7 +4,7 @@ Code: `core/.../check/phase/PhaseChecks` (positions queued on the network thread
 `WallService` through `BukkitBlockView`, the same block view WallA uses): `MoveReader` and `MoveQueue` are the network
 thread's half, `MoveJudge` picks the rule, `CubeSweep` is PhaseA/B, `ShapeSweep` PhaseC/D (both `Sweep`, the client's
 order of axes, from a `Reference`), `WaitingMoves` holds failures for a later drain, `GlitchGuard` finds glitch phases.
-1.8.x clients, 1.7 (PhaseA/B) and from 2026-12-22 1.9+ as version branches (flag only, below). New check: alerts,
+1.8.x clients, 1.7 (PhaseA/B) and from 2026-12-22 1.9+ as version branches (below). New check: alerts,
 `violations.log` and setback on (`mitigate: true`), no ban (`ban-vl: 0`) until live play has measured it.
 
 Idea borrowed (not code) from collision-based anticheats such as Grim: replay the client's own collision rule instead of
@@ -126,7 +126,8 @@ own state of those cells (`PredictionWorld.serverState`, read on the main thread
 a box the server holds there is a glitch. The safe position is frozen at once (`markMoveFail`), and after 500 ms
 (`GLITCH_CONFIRM_NANOS`, the time a legit dig or allowed click needs to reach the server's world) the player is set back
 if the server still holds the block in the same state. A door the server opened, a block the dig broke, the open side of
-a door and the near side of the block are never set back. Nothing is reported: the client did not cheat, it only lost a
+a door and the near side of the block are never set back. Neither is a player in a chunk still on its way
+(`columnInFlight`): without it the client sinks into the ground by itself, as right after a login on a slow line. Nothing is reported: the client did not cheat, it only lost a
 race the server must win. `GlitchGuardTest`: knock through a refused door, push into a refused door and a mined block the
 server restored are set back; a door the server opened and legit moves past it are not.
 
@@ -140,7 +141,7 @@ A claimed position outside the world (|x| or |z| beyond 30,000,000, |y| beyond 1
 bounds) is neither judged nor taken as the reference: the next position inside the world is judged against the last
 one, so it cannot be used to skip a wall. From 2026-12-21 (#187): before, such a position could loop the main thread.
 
-## 1.9+ clients (2026-12-22, flag only)
+## 1.9+ clients (2026-12-22)
 
 The rule is the same in every release (the collision code clips only boxes wholly ahead of the moving box:
 `VoxelShape.collide` looks past the box's own edge), with the release's box and paths (decompiled clients):

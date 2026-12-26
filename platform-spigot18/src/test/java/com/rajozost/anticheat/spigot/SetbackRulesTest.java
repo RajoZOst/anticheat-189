@@ -66,7 +66,6 @@ class SetbackRulesTest {
         assertEquals(SetbackRules.DEFAULT.windowNanos, r.windowNanos);
         assertTrue(r.resyncBlocks);
         assertTrue(r.keepRotation);
-        assertFalse(r.newerClients);
     }
 
     @Test
@@ -76,17 +75,11 @@ class SetbackRulesTest {
         file.set("mitigation.setback-loop.window-seconds", -3);
         file.set("mitigation.setback-resync-blocks", false);
         file.set("mitigation.setback-keep-rotation", false);
-        file.set("mitigation.setback-newer-clients", true);
         SetbackRules r = SetbackRules.read(file);
         assertEquals(32, r.maxUnanswered);
         assertEquals(0L, r.windowNanos);
         assertFalse(r.resyncBlocks);
         assertFalse(r.keepRotation);
-        assertTrue(r.newerClients);
-        assertTrue(r.setsBackNewer(Mitigation.SETBACK, true));
-        assertFalse(r.setsBackNewer(Mitigation.HITS, true));
-        assertFalse(r.setsBackNewer(Mitigation.SETBACK, false), "a modern server only flags");
-        assertFalse(SetbackRules.DEFAULT.setsBackNewer(Mitigation.SETBACK, true));
         file.set("mitigation.setback-loop.max-unanswered", 0);
         assertEquals(1, SetbackRules.read(file).maxUnanswered);
     }

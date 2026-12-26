@@ -100,7 +100,7 @@ class EspShieldTest {
 
     /** The player's session begins, as in the join event. */
     private void join(User user, int entityId) throws ReflectiveOperationException {
-        Session session = new Session(user, false, -1, 0.0F, new ModernWire.Engine(Protocols.V1_8));
+        Session session = new Session(user, false, -1, 0.0F, true, new ModernWire.Engine(Protocols.V1_8));
         session.setSpoofNames(settings.names());
         session.sink().serverJoinGame(System.nanoTime(), entityId);
         put("byUser", user, session);
