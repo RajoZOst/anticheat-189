@@ -279,7 +279,7 @@ final class OutboundBridge implements PacketListener {
             sink.serverHeldItemChange(now, slot);
         } else if (type == PacketType.Play.Server.SET_SLOT) {
             WornSword sword = session.check(WornSword.class);
-            if (sword != null && sword.keeps(event, session.context().hand().heldSlot(), now)) {
+            if (sword != null && sword.keeps(event, session.context(), now)) {
                 // Not written yet: it comes by again when the client has ended its block (WornSword.send).
                 event.setCancelled(true);
                 return;

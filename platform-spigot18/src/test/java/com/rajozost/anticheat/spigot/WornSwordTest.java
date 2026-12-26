@@ -132,6 +132,15 @@ class WornSwordTest {
         assertEquals(2, wire.sent.size());
     }
 
+    /** A proxy names the version after the join: the client compares the item, so no packet ends its block. */
+    @Test
+    void aNewerClientBehindAProxyIsToldAtOnce() {
+        wire.session.settleVersion(340, "1.12.2", "test", true);
+        hit();
+        wire.slot(HAND, enchanted(4, "Blade"));
+        assertEquals(1, wire.sent.size());
+    }
+
     /** Every NBT type is passed over to the next stack's first byte, and one other byte is another tag. */
     @Test
     void readsAStackOfAnyNbt() {

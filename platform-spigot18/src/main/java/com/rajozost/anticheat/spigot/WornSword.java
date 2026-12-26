@@ -6,6 +6,7 @@ import com.github.retrooper.packetevents.netty.channel.ChannelHelper;
 import com.github.retrooper.packetevents.protocol.player.User;
 import com.rajozost.anticheat.core.PlayerContext;
 import com.rajozost.anticheat.core.self.SwordWear;
+import com.rajozost.anticheat.core.version.Protocols;
 
 import java.util.function.BooleanSupplier;
 
@@ -34,9 +35,12 @@ final class WornSword implements PlayerContext.FlagListener, PlayerContext.Windo
         this.enabled = enabled;
     }
 
-    /** The server writes an {@code S2F}. {@code hand}: the slot in the client's hand. True if it has to wait. */
-    boolean keeps(PacketSendEvent event, int hand, long now) {
-        if (sending) {
+    /**
+     * The server writes an {@code S2F}. True if it has to wait. Never for a 1.9+ client behind a proxy, which counts as a
+     * 1.8 one until the proxy names its version.
+     */
+    boolean keeps(PacketSendEvent event, PlayerContext player, long now) {
+        if (sending || Protocols.newerThan18(player.protocol())) {
             return false;
         }
         Object buf = event.getByteBuf();
@@ -48,7 +52,7 @@ final class WornSword implements PlayerContext.FlagListener, PlayerContext.Windo
                 return false;
             }
             stack.read(buf);
-            if (!wear.waits(now, slot, hand, stack.id, stack.count, stack.damage, stack.tag)) {
+            if (!wear.waits(now, slot, player.hand().heldSlot(), stack.id, stack.count, stack.damage, stack.tag)) {
                 return false;
             }
             ByteBufHelper.readerIndex(buf, start);
