@@ -336,7 +336,9 @@ public final class NetworkSimulation {
          * again by the proxy, or to it, which takes that leg's round trip and not the whole one.
          */
         public double proxyMs;
-        /** With {@link #proxyMs}: the server's kernel tells the way to the proxy, once a second (Linux). */
+        /** With {@link #proxyMs}: the server knows that there is a proxy ... */
+        public boolean proxyTold = true;
+        /** ... and its kernel tells the way to it, once a second (Linux). */
         public boolean proxyKnown = true;
         /** What acknowledgements that wait for a packet to go with add to that way after the first second (ms). */
         public int proxyAckMs = 20;
@@ -837,10 +839,11 @@ public final class NetworkSimulation {
 
     /** What {@code KernelRto} makes of the socket to the proxy: up to 10 ms more than the round trip the kernel saw. */
     private void sampleProxy(long t, long nanos) {
-        if (cfg.proxyMs > 0 && cfg.proxyKnown && t % 1_000 == 0) {
+        if (cfg.proxyMs > 0 && cfg.proxyTold && t % 1_000 == 0) {
             double seenMs = 2 * cfg.proxyMs + (t < 1_000 ? 0 : cfg.proxyAckMs);
             int upperMs = (int) (seenMs / 10) * 10 + 10;
-            sink.socketSample(nanos, nanos, ConnectionEvents.PEER_PROXY, Stamps.NEVER, Long.MAX_VALUE, upperMs * 1_000, 0);
+            sink.socketSample(nanos, nanos, ConnectionEvents.PEER_PROXY, Stamps.NEVER, Long.MAX_VALUE,
+                    cfg.proxyKnown ? upperMs * 1_000 : -1, 0);
         }
     }
 
