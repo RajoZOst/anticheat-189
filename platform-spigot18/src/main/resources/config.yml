@@ -96,6 +96,12 @@ alerts:
   # false: plain words, with the technical details when you hold the mouse over the alert.
   # true: the technical details as one line in chat. The console and violations.log always have them.
   technical: false
+  # Flags in your own Discord channel: in Discord, Edit Channel > Integrations > Webhooks > New Webhook > Copy Webhook
+  # URL, put it between the quotes and run /cryon reload. Empty: nothing is sent. The messages have player names. Checks
+  # with alerts: false are left out. Keep the URL secret (anyone who has it can post in the channel); it is never logged.
+  discord-webhook: ""
+  # A player's flags within this many seconds become one message, 2-300.
+  discord-group-seconds: 10
 
 # Cheat rating (snyd-vurdering): how sure the anti-cheat is that a player cheats, 0-100 %, for staff only. Shown in
 # every alert, in /cryon info and /cryon lookup, and written to violations.log and the history. Never used for punishment.
@@ -299,6 +305,12 @@ kernel-tcp: auto
 # less time. The workers are only woken for a tick with enough to do. auto: half the CPU cores, at most 3.
 # 0: everything on the main thread. Read at startup.
 drain-threads: auto
+
+# PredictionA, Phase, Wall and Interact read the blocks each 1.8 client has: what the server has sent it so far, with its
+# own digging and building on top. That stays right with lag and just after blocks change. Experimental.
+# false: they read the server's blocks and leave out what changed lately. Turn it off if building or lag gives false
+# flags. Read at startup.
+client-blocks: true
 
 # Test servers only (e.g. one person on a local/WSL server): true judges every connection as the player's own, so
 # BlinkG, PingSpoofC/D (kernel data) and PingSpoofE/F (server-list and login ping) also measure private addresses

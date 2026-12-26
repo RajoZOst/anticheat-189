@@ -63,7 +63,7 @@ final class BukkitBlockView implements BlockView {
     private final RecentChanges recent;
     private World world;
     private BlockSync sync;
-    /** A 1.8 client's own blocks ({@link OwnBlocks#READ}), or null: then the world's, where it is certain to have them. */
+    /** A 1.8 client's own blocks ({@link OwnBlocks#used}), or null: then the world's, where it is certain to have them. */
     private PlayerBlocks own;
     private int protocol;
     private int links;
@@ -82,7 +82,7 @@ final class BukkitBlockView implements BlockView {
     void use(World world, BlockSync sync, OwnBlocks own, int protocol, int links, long now) {
         this.world = world;
         this.sync = sync;
-        this.own = OwnBlocks.READ && own != null ? own.blocks : null;
+        this.own = own != null && own.used ? own.blocks : null;
         this.protocol = protocol;
         this.links = links;
         this.now = now;

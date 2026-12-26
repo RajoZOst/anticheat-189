@@ -159,6 +159,10 @@ public final class AntiCheatPlugin extends JavaPlugin {
         int viaSettings = ViaConfig.read(via);
         sessions.viaSettings(viaSettings);
         checks.registry().viaBlocks(viaBlocks(via));
+        boolean clientBlocks = getConfig().getBoolean("client-blocks", true);
+        sessions.clientBlocks(clientBlocks);
+        getLogger().info(clientBlocks ? "Blocks: the checks read the blocks each 1.8 client has"
+                : "Blocks: client-blocks is off in config.yml: the checks read the server's blocks");
         if (via != null) {
             getLogger().info(tickEnd
                     ? "Client versions: this server's ViaVersion ends every 1.21.2+ client tick with a flying packet:"

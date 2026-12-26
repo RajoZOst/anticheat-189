@@ -76,6 +76,8 @@ must follow the project migration policy.
 | --- | --- | --- | --- |
 | `alerts.cooldown-ms` | `0` | Minimum interval for the same player/check staff alert; nonnegative milliseconds; log retains failures. | `ServerSettings` |
 | `alerts.technical` | `false` | `false`: alerts in plain words, technical details on hover. `true`: one technical line in chat; boolean. The console always has the technical line. | `ServerSettings` |
+| `alerts.discord-webhook` | `""` | Discord webhook that gets the flags (player names included), except for checks with `alerts: false`; `alerts.cooldown-ms` does not apply. Empty sends nothing. Secret: never logged. | `DiscordFlags` |
+| `alerts.discord-group-seconds` | `10` | A player's flags within this time become one Discord message; 2–300 seconds. | `DiscordFlags` |
 
 ## `rating`
 
@@ -195,6 +197,14 @@ must follow the project migration policy.
 | Key | Shipped default | Meaning and range | Runtime reader |
 | --- | --- | --- | --- |
 | `drain-threads` | `"auto"` | auto or 0–16 workers, clamped; 0 means main thread only. Restart required. | `AntiCheatPlugin` |
+
+## `client-blocks`
+
+[Each client's own blocks](design/player-blocks.md).
+
+| Key | Shipped default | Meaning and range | Runtime reader |
+| --- | --- | --- | --- |
+| `client-blocks` | `true` | PredictionA, Phase, Wall and Interact read the blocks each 1.8 client has (experimental); boolean. Restart required. | `AntiCheatPlugin` |
 
 ## `local-network-test`
 
