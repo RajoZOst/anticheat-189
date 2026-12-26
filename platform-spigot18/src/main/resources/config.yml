@@ -74,20 +74,19 @@ client:
 
 # Clients that join with another version than 1.8.x through ViaVersion/ViaRewind. 1.7 gets every check (1.7.10 rules);
 # 1.9+ gets most checks with its own release's rules, but alerts only (no setback, blocked hit or ban), except ReachA/B
-# and HitboxA/B. ClientE reports each such join.
+# and HitboxA/B. ClientE writes each such join to violations.log.
 client-version:
-  # Kick 1.9+ clients (joined through ViaVersion): a cheat client with a version switcher (ViaMCP) would otherwise get
-  # alerts where a 1.8.9 client is stopped. 1.8.x and 1.7 (ViaRewind) always pass, and so do players with
-  # cryon.bypass. false = let 1.9+ clients in (ClientE still reports each of them).
-  kick: true
+  # true = kick 1.9+ clients (joined through ViaVersion). 1.8.x and 1.7 (ViaRewind) always pass, and so do players with
+  # cryon.bypass.
+  kick: false
   # Kick clients whose version PacketEvents does not know (a snapshot, a number it has no entry for): no rules fit
-  # them. false = let them in (ClientE reports each; only ReachA/B and HitboxA/B judge them).
+  # them. false = let them in (ClientE logs each; only ReachA/B and HitboxA/B judge them).
   # With ViaVersion on the proxy instead of here, the proxy names the version a moment after the join (ViaVersion's
   # player details on Velocity); the kick follows then. The startup log
   # says which setup was found.
   kick-unknown: true
   # Shown to the kicked player. & = colour code, \n = new line, %version% = the version they joined with.
-  kick-message: "&cThis server only allows Minecraft 1.8.9 and 1.7.10.\n&7You joined with %version%. Switch version and join again."
+  kick-message: "&cThis server does not allow your Minecraft version.\n&7You joined with %version%. Switch to 1.8.9 and join again."
 
 alerts:
   # Minimum time between two chat alerts for the same player and check; 0 = every failed attack is shown.
@@ -96,6 +95,12 @@ alerts:
   # false: plain words, with the technical details when you hold the mouse over the alert.
   # true: the technical details as one line in chat. The console and violations.log always have them.
   technical: false
+  # Flags in your own Discord channel: in Discord, Edit Channel > Integrations > Webhooks > New Webhook > Copy Webhook
+  # URL, put it between the quotes and run /cryon reload. Empty: nothing is sent. The messages have player names. Checks
+  # with alerts: false are left out. Keep the URL secret (anyone who has it can post in the channel); it is never logged.
+  discord-webhook: ""
+  # A player's flags within this many seconds become one message, 2-300.
+  discord-group-seconds: 10
 
 # Cheat rating (snyd-vurdering): how sure the anti-cheat is that a player cheats, 0-100 %, for staff only. Shown in
 # every alert, in /cryon info and /cryon lookup, and written to violations.log and the history. Never used for punishment.
@@ -417,9 +422,9 @@ upload:
 migrations:
   knockback-displace-off: true
   short-config: true
-  client-version-kick: true
+  client-version-let-in: true
   prediction-a-setback: true
   cancel-hits-on: true
   anti-esp-names-on: true
   merged-checks: true
-  retired-defaults: 97
+  retired-defaults: 98

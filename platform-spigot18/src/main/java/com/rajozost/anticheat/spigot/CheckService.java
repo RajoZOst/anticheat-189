@@ -42,6 +42,8 @@ public final class CheckService implements ViolationSink {
     private final HitMitigation hits;
     private final Punisher punisher;
     private final Alerts alerts;
+    /** Flags to the owner's Discord webhook. */
+    private final DiscordFlags discord;
     private final ViolationLog log;
     private final BanService bans;
     /** Tells other plugins of every flag. */
@@ -68,7 +70,9 @@ public final class CheckService implements ViolationSink {
         this.rules = new RuleSettings(plugin, file, this::clearBanCounts);
         this.settings = new ServerSettings(plugin, file, this::replaySettingsChanged);
         this.log = new ViolationLog(plugin);
-        this.alerts = new Alerts(plugin, rules, settings);
+        FlagTexts texts = FlagTexts.load();
+        this.discord = new DiscordFlags(plugin, texts, plugin.getLogger()::warning);
+        this.alerts = new Alerts(plugin, rules, settings, texts, discord);
         this.history = new HistoryService(plugin);
         this.alts = new AltService(plugin, this);
         this.bans = new BanService(plugin, this);
@@ -127,6 +131,8 @@ public final class CheckService implements ViolationSink {
         settings.read(values);
         replaySettingsChanged();
         setReports(reports);
+        discord.configure(values.getString("alerts.discord-webhook", ""),
+                values.getInt("alerts.discord-group-seconds", DiscordFlags.DEFAULT_GROUP_SECONDS));
         bans.setEnabled(values.getBoolean("punishment.ban-wave.enabled", false));
         bans.banWave().configure(values.getLong("punishment.ban-wave.interval-minutes", BanWave.DEFAULT_INTERVAL_MINUTES),
                 values.getLong("punishment.ban-wave.random-minutes", BanWave.DEFAULT_JITTER_MINUTES),
@@ -393,6 +399,7 @@ public final class CheckService implements ViolationSink {
 
     void close() {
         alts.close();
+        discord.close();
         bans.stopClock();
         boolean stopped = log.stop();
         // The ban queue is written once more here (also when a save was pending or not queued).
