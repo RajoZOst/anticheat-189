@@ -100,6 +100,11 @@ public interface BlockStates {
         return true;
     }
 
+    /** Whether the client may have the chunk of {@link #columnLoaded} or not: it or its unload is on its way. */
+    default boolean columnInFlight(int x, int z) {
+        return false;
+    }
+
     /**
      * Not 0 if the client may have the column or none of it, which this decides as {@link #decidedBy} does: its blocks
      * are then as they are or air ({@link #OR_AIR}), both decided by the same.

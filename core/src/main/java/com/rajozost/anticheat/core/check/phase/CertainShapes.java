@@ -49,7 +49,8 @@ final class CertainShapes {
         int state = world.state(bx, by, bz);
         BlockStates states = world;
         if (openCellsOfServer) {
-            if (!BlockStates.twoStates(state)) {
+            // In a chunk on its way the client sinks into the ground by itself (0.1 a tick), as after a login.
+            if (!BlockStates.twoStates(state) || world.columnInFlight(bx, bz)) {
                 return false;
             }
             server.world = world;
