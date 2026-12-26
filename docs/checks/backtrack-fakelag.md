@@ -19,7 +19,10 @@ attack. Only native 1.8.x clients are checked.
 ## Model
 
 **Floor.** The fastest transaction round trip answered in the last 30 s. It is what the connection can do when
-nothing holds packets back. Both checks abstain while the floor is above 80 ms (see Limitations).
+nothing holds packets back. Both checks abstain while the floor is above 80 ms (see Limitations). Behind a proxy that ends
+TCP (TCPShield, HAProxy) the player's own part of it counts for that, for what a lost packet costs, and for the lengths of
+BlinkD and BlinkF: the floor less the way to the proxy (`latency/ProxyLeg`, from 2026-12-26; measurements in
+[`../NETWORK.md`](../NETWORK.md), "The detour").
 
 **Inbound hold (BacktrackA).** A run of answers more than 50 ms (+ `margin`) above the floor, during which the
 client's flying packets kept arriving with no gap over 110 ms, and where the hold exceeds the longest tick gap since it
@@ -479,6 +482,10 @@ Known false positives (hits lost, never a ban): a legit player whose downlink st
 the first second on a bad line and stalls more than 200 ms, or whose downlink freezes for more than a second; in each
 case the target was not where they hit any more. Raise `margin` (blocks; 0.28 is one tick of sprinting) or disable
 BacktrackE to give them the hit.
+
+**Behind a proxy (2026-12-26).** The floor in the next section is the player's own part of it behind TCPShield, HAProxy and
+other proxies that end TCP (`latency/ProxyLeg`): a lost segment is sent again over that part only, so a detour does not
+widen the window, nor the silence the uplink clock dates (below). Measured in `../NETWORK.md`.
 
 **Slow lines (floor above 80 ms, 2026-12-06, review B4).** Until now BacktrackE did not judge them: Clumsy lag on a
 160-340 ms floor holds 250-650 ms in fights, and lifting the gate alone refused 88 legit hits in 4 traces
@@ -1246,10 +1253,9 @@ and keep-alives are held too (no TCP-order proof like BlinkB's).
 
 **The proof is one layer down.** When the network holds the server's packets, they have not reached the client's
 machine, which acknowledges nothing: the server's kernel keeps them in the socket's send queue. When Slinky holds them,
-the client's kernel received and acknowledged them at once; only the game sits on them. So the plugin reads the
-kernel's TCP table (`/proc/net/tcp`, `tcp6`; Linux) every 100 ms while a player has a transaction unanswered for 400
-ms or more, and calls `LagChecks.kernelAcked` when that player's send queue is empty. BlinkG fails when, at two such
-samples at least 150 ms apart for the same unanswered transaction:
+the client's kernel received and acknowledged them at once; only the game sits on them. So the plugin reads from the
+kernel which transactions the client's machine has acknowledged ("The socket samples" in `pingspoof.md`; Linux). BlinkG
+fails when, at two such samples at least 150 ms apart, an acknowledged transaction is unanswered and:
 
 - it has been unanswered at least **500 ms beyond the floor** (so holds from ~0.8 s on),
 - the client's ticks are still coming (last one within 150 ms: a frozen game handles nothing, ticks included),
@@ -1269,7 +1275,7 @@ forwarding), or that shares its IP with another online player's socket. Not on W
 **Not behind BungeeCord/Velocity:** the proxy owns the client's socket. TCPShield Sentry Tunnel keeps the player's own
 socket (`docs/NETWORK.md`).
 
-**Measured:** traces carry no kernel samples, so BlinkG is 0 on every trace by construction; the unit tests
+**Measured:** traces from before 2026-12-26 carry no kernel samples, so BlinkG is 0 on them by construction; the unit tests
 (`serverPacketsHeldAfterTheClientAcknowledgedThemFailBlinkG`, `downlinkLagFreezesAndShortHoldsAreNotBlinkG`) model
 both sides. It requires more testing. Known false-positive risks: a proxy the detection above misses (e.g. TCPShield
 without IP forwarding and only one player online); a client whose network thread is stuck for half a second while
@@ -1342,7 +1348,8 @@ every lag cheat caught before is caught again.
   Static) is indistinguishable from a player who really has that ping: the server cannot measure one-way delay.
   PingSpoofC (`pingspoof.md`) compares it with the kernel's TCP round trip on a direct connection. Reach
   still judges every hit against what the client had been sent, so the gain is limited to what real ping gives.
-- **Slow connections are not judged by BacktrackA/B and FakeLagA/B.** Above an 80 ms floor, real jitter (and Clumsy)
+- **Slow connections are not judged by BacktrackA/B and FakeLagA/B.** Above an 80 ms floor (behind a proxy whose distance
+  is known: 80 ms of the player's own part), real jitter (and Clumsy)
   produces holds of hundreds of milliseconds in every fight, so a hold cannot be told apart from it. BacktrackE-H,
   FakeLagD and BlinkB-F judge at any floor (BlinkD and BlinkF since 2026-12-22).
 - **Low-ping packet loss.** One real bad-wifi trace (delta002) is covered by the baseline. A Clumsy trace with Drop only

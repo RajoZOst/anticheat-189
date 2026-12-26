@@ -26,7 +26,7 @@ import java.util.function.Supplier;
  */
 public final class LagChecks extends CheckFamily implements PlayerContext.TickListener,
         PlayerContext.TransactionListener, PlayerContext.KeepAliveListener, PlayerContext.MotionListener,
-        AttackListener {
+        PlayerContext.SocketListener, AttackListener {
 
     private static final CheckType[] TYPES = {CheckType.BACKTRACK_A, CheckType.FAKELAG_A, CheckType.BLINK_B,
             CheckType.BACKTRACK_C, CheckType.BLINK_D, CheckType.FAKELAG_C, CheckType.BLINK_E, CheckType.BLINK_F,
@@ -82,12 +82,13 @@ public final class LagChecks extends CheckFamily implements PlayerContext.TickLi
     public void onTransactionAck(PlayerContext player, long sequence, long rttNanos, long nanos) {
         overtaken.onAnswer(player, sequence, nanos);
         long floor = player.latency().floorNanos(nanos);
+        line.onFloor(player, floor);
         blinks.onProof(nanos - rttNanos);
         blinks.onAnswer(player, nanos, rttNanos);
         inbound.onFrame(nanos);
         line.onAnswer(nanos, rttNanos);
         stalls.onAnswer(player, nanos, rttNanos, floor);
-        if (!LagLine.judged(floor)) {
+        if (!line.judged()) {
             inbound.abort();
             return;
         }
@@ -104,10 +105,11 @@ public final class LagChecks extends CheckFamily implements PlayerContext.TickLi
     @Override
     public void onClientTick(PlayerContext player, long nanos) {
         long floor = player.latency().floorNanos(nanos);
+        line.onFloor(player, floor);
         stalls.onTick(player, nanos, floor);
         blinks.onTick(player, nanos, floor);
         overtaken.onTick(nanos);
-        if (line.lastFlying >= 0 && LagLine.judged(floor)) {
+        if (line.lastFlying >= 0 && line.judged()) {
             long gap = nanos - line.lastFlying;
             // A client that skips idle ticks shows nothing of a hold over a gap longer than a smooth one (an idle
             // span): that time is neither fighting nor calm time of the baselines, it only decays them.
@@ -132,12 +134,9 @@ public final class LagChecks extends CheckFamily implements PlayerContext.TickLi
         share.addTime(nanos, keep, seconds);
     }
 
-    /**
-     * BlinkG: the server's send queue to this client was empty at {@code nanos} (every byte written was acknowledged by
-     * the client's kernel). Call on the player's network thread. O(1), no allocation.
-     */
-    public void kernelAcked(PlayerContext player, long nanos) {
-        unread.kernelAcked(player, nanos);
+    @Override
+    public void onSocketSample(PlayerContext player, long nanos) {
+        unread.onSample(player, player.socket().readNanos());
     }
 
     /**
@@ -145,7 +144,7 @@ public final class LagChecks extends CheckFamily implements PlayerContext.TickLi
      * the transaction it failed on is still unanswered. Never a flag on its own. O(1), no allocation.
      */
     public boolean heldInbound(PlayerContext player, long nanos) {
-        return unread.holding(player, nanos);
+        return unread.holding(player);
     }
 
     /**
@@ -165,7 +164,7 @@ public final class LagChecks extends CheckFamily implements PlayerContext.TickLi
      */
     public boolean laggedHit(PlayerContext player, long nanos) {
         long floor = player.latency().floorNanos(nanos);
-        return LagLine.judged(floor) && line.lastFlying >= 0 && confirmed()
+        return line.judged() && line.lastFlying >= 0 && confirmed()
                 && (player.latency().oldestPendingAgeNanos(nanos) > floor + InboundHolds.INBOUND_EXCESS_MS * MS
                 || stalls.inBurst(nanos));
     }

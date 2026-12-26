@@ -369,16 +369,8 @@ public final class Session {
         return user;
     }
 
-    /** BlinkG: this socket's rows in the kernel's TCP table, or null when it is not the client's own connection. */
-    private volatile String[] tcpKeys;
-
-    String[] tcpKeys() {
-        return tcpKeys;
-    }
-
-    void setTcpKeys(String[] keys) {
-        tcpKeys = keys;
-    }
+    /** This connection as the kernel sees it, or null where that is not read ({@link SocketSampler}). */
+    volatile PlayerSocket socket;
 
     /** {@code /ac net}: PingSpoofE's verdict on the player's game address at the join, or null. */
     private volatile PeerGuard.Verdict statusPath;
@@ -391,15 +383,15 @@ public final class Session {
         statusPath = verdict;
     }
 
-    /** {@code /ac net}: why kernel TCP data is or is not read for this player (Danish), or null before the first look. */
-    private volatile String netPath;
+    private volatile NetRoute route = NetRoute.NOT_ASSESSED;
 
-    String netPath() {
-        return netPath;
+    /** What stands between the player and this server ({@link TcpQueueProbe}). */
+    NetRoute route() {
+        return route;
     }
 
-    void setNetPath(String path) {
-        netPath = path;
+    void route(NetRoute route) {
+        this.route = route;
     }
 
     public PlayerContext context() {
