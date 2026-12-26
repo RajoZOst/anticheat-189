@@ -4,25 +4,16 @@ import com.rajozost.anticheat.core.PlayerContext;
 import com.rajozost.anticheat.core.check.CheckSettings;
 import com.rajozost.anticheat.core.check.SubCheck;
 import com.rajozost.anticheat.core.util.RecentFlags;
+import com.rajozost.anticheat.core.util.Stamps;
 
 /** PingSpoofD: answers that come long after the client's kernel acknowledged their transactions. */
 public final class KernelHold {
 
-    /** Transactions written this long before a proof do not count as acknowledged: maybe not yet at the socket. */
-    private static final long FLUSH_SLACK_NANOS = 50_000_000L;
     /** Of the last {@value #WINDOW} seconds, {@value #NEED} must be held ones. */
     private static final int WINDOW = 10;
     private static final int NEED = 6;
-    /** Power of two. */
-    private static final int PROOFS = 16;
 
     private final SubCheck rule;
-    /** Proofs, oldest first: the last transaction each one covers and when it was seen (ring). */
-    private final long[] proofSequence = new long[PROOFS];
-    private final long[] proofNanos = new long[PROOFS];
-    private int proofHead;
-    private int proofEnd;
-    private long provenSequence;
     /** Arrival of the last flying packet. */
     private long lastTick = Long.MIN_VALUE;
     /** The second in progress: answers judged, held ones and the longest hold. */
@@ -44,32 +35,15 @@ public final class KernelHold {
         lastTick = nanos;
     }
 
-    void kernelAcked(PlayerContext player, long writtenBy, long nanos) {
-        long covered = player.latency().sequenceSentBy(writtenBy - FLUSH_SLACK_NANOS);
-        if (covered <= provenSequence || covered <= player.latency().ackedSequence()) {
-            return;
-        }
-        provenSequence = covered;
-        if (proofEnd - proofHead == PROOFS) {
-            proofHead++;
-        }
-        proofSequence[proofEnd & PROOFS - 1] = covered;
-        proofNanos[proofEnd++ & PROOFS - 1] = nanos;
-    }
-
     void onAnswer(PlayerContext player, long sequence, long nanos) {
-        while (proofHead != proofEnd && proofSequence[proofHead & PROOFS - 1] < sequence) {
-            proofHead++;
-        }
         if (second != nanos / PingSpoofChecks.SECOND) {
             second = nanos / PingSpoofChecks.SECOND;
             secondEnds(player);
         }
-        if (proofHead == proofEnd || player.latency().hasOverflowed()) {
+        long proof = player.socket().receivedNanos(sequence);
+        if (proof == Stamps.NEVER || player.latency().hasOverflowed()) {
             return;
         }
-        // The earliest proof that covers this transaction.
-        long proof = proofNanos[proofHead & PROOFS - 1];
         if (lastTick == Long.MIN_VALUE || lastTick - proof <= 0) {
             // No tick between the proof and the answer: the whole uplink was silent, not only the answers. A game
             // that froze (a hitch, a GC pause, tabbed out at a few frames per second) handles what it received at the

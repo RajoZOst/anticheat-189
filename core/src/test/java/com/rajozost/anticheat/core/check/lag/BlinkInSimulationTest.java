@@ -5,6 +5,7 @@ import com.rajozost.anticheat.core.check.lag.LagNetworkSimulationTest.Scenario;
 import com.rajozost.anticheat.core.sim.NetworkSimulation.Cheat;
 import com.rajozost.anticheat.core.sim.NetworkSimulation.Config;
 import com.rajozost.anticheat.core.sim.NetworkSimulation.Link;
+import com.rajozost.anticheat.core.sim.SimSocket;
 import com.rajozost.anticheat.core.version.Protocols;
 import org.junit.jupiter.api.Test;
 
@@ -90,6 +91,7 @@ class BlinkInSimulationTest {
         c.protocol = protocol;
         c.stepping = protocol != Protocols.V1_8;
         c.down.baseMs = c.up.baseMs = ping / 2.0;
+        c.socket = new SimSocket();
     }
 
     @Test
@@ -101,11 +103,30 @@ class BlinkInSimulationTest {
                     for (int seed = 1; seed <= 2; seed++) {
                         Config c = s.config(seed);
                         client(c, protocol, ping);
+                        c.socket.acksPass = seed == 1;
                         Integer failures = LagNetworkSimulationTest.run(c).get(CheckType.BLINK_G);
                         if (failures != null) {
                             problems.add(s.name + ", " + ping + " ms, " + protocol + ", seed " + seed + ": " + failures);
                         }
                     }
+                }
+            }
+        }
+        assertTrue(problems.isEmpty(), problems.size() + " legit runs failed BlinkG: " + problems);
+    }
+
+    /** Every honest line of {@link LagNetworkSimulationTest}, on its own ping. */
+    @Test
+    void theOtherHonestLinesAreNoBlinkIn() {
+        List<String> problems = new ArrayList<>();
+        for (Scenario s : LagNetworkSimulationTest.legit()) {
+            for (int seed = 1; seed <= 2; seed++) {
+                Config c = s.config(seed);
+                c.socket = new SimSocket();
+                c.socket.acksPass = seed == 1;
+                Integer failures = LagNetworkSimulationTest.run(c).get(CheckType.BLINK_G);
+                if (failures != null) {
+                    problems.add(s.name + ", seed " + seed + ": " + failures);
                 }
             }
         }

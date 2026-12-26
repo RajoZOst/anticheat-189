@@ -1,9 +1,11 @@
 package com.rajozost.anticheat.core.check.lag;
 
+import com.rajozost.anticheat.core.ConnectionEvents;
 import com.rajozost.anticheat.core.PlayerContext;
 import com.rajozost.anticheat.core.check.CheckConfig;
 import com.rajozost.anticheat.core.check.CheckSettings;
 import com.rajozost.anticheat.core.check.CheckType;
+import com.rajozost.anticheat.core.util.Stamps;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -600,14 +602,16 @@ class LagChecksTest {
         FROZEN
     }
 
-    /** What the server can tell of the client's machine ({@link LagChecks#kernelAcked}). */
+    /** What the server can tell of the client's machine ({@link ConnectionEvents#socketSample}). */
     private enum Kernel {
         /** Only that it has acknowledged everything, which the server's writes every tick allow on a short line. */
         EMPTY,
         /** Which transactions it has acknowledged, and the kernel's round trip. */
         BYTES,
         /** The same from a relay 10 ms (round trip) away, which acknowledges for the client. */
-        RELAY
+        RELAY,
+        /** From one 40 ms away: something is always on its way there. */
+        FAR_RELAY
     }
 
     private CheckConfig config = CheckConfig.defaults();
@@ -654,6 +658,7 @@ class LagChecksTest {
         for (long t = 10; t < came.size() * 50L; t += 100) {
             long asked = t;
             events.add(new long[]{t, 3, kernel == Kernel.RELAY ? (t - 10) / 50 + 1
+                    : kernel == Kernel.FAR_RELAY ? (t + 10) / 50
                     : came.stream().filter(c -> c + ping <= asked).count()});
         }
         events.sort(Comparator.<long[]>comparingLong(e -> e[0]).thenComparingLong(e -> e[1]));
@@ -673,10 +678,11 @@ class LagChecksTest {
                 ctx.clientTransaction(nanos, 0, (short) e[2], true);
             } else {
                 boolean everything = e[2] == ctx.latency().sentSequence();
-                if (kernel != Kernel.EMPTY) {
-                    checks.kernelAcked(ctx, e[2], everything, (kernel == Kernel.RELAY ? 10 : 2 * ping) * MS, nanos);
-                } else if (everything) {
-                    checks.kernelAcked(ctx, e[2], true, -1L, nanos);
+                if (kernel != Kernel.EMPTY || everything) {
+                    long written = e[2] == 0 ? Stamps.NEVER : (e[2] - 1) * 50 * MS;
+                    long roundTrip = kernel == Kernel.RELAY ? 10 : kernel == Kernel.FAR_RELAY ? 40 : 2 * ping;
+                    ctx.socketSample(nanos, nanos, ConnectionEvents.PEER_PLAYER, written, Long.MAX_VALUE,
+                            kernel == Kernel.EMPTY ? -1 : (int) roundTrip * 1_000, everything ? 0 : 60);
                 }
             }
         }
@@ -713,12 +719,32 @@ class LagChecksTest {
         List<Long> came = new ArrayList<>();
         for (long t = 0; t < 20_000; t += 50) {
             came.add(t + 4);
-            events.add(new long[]{(t + 4 >= 5_000 && t + 4 < 6_700 ? 6_700 : t + 4) + 4, 2, -came.size()});
-            if (t < 5_000 || t >= 6_000) {
+            // From 5, 10 and 15 s on: 1.7 s, the first second of it without a tick.
+            long start = Math.max(5_000, t / 5_000 * 5_000);
+            events.add(new long[]{(t + 4 >= start && t + 4 < start + 1_700 ? start + 1_700 : t + 4) + 4, 2, -came.size()});
+            if (t < start || t >= start + 1_000) {
                 events.add(new long[]{t + 25 + 4, 0, 0});
             }
         }
-        assertEquals(1, play(events, came, 4, Kernel.BYTES, new ArrayList<>()).failures(CheckType.BLINK_G));
+        assertEquals(3, play(events, came, 4, Kernel.BYTES, new ArrayList<>()).failures(CheckType.BLINK_G));
+    }
+
+    /**
+     * A second without a tick, long before the hold: what the answers since then allow the ticks to be late is what they
+     * were late themselves, not a round trip.
+     */
+    @Test
+    void aPauseBeforeTheHoldDoesNotHideItBlinkG() {
+        List<long[]> events = new ArrayList<>();
+        List<Long> came = new ArrayList<>();
+        for (long t = 0; t < 20_000; t += 50) {
+            came.add(t + 125);
+            events.add(new long[]{(t + 125 >= 5_000 && t + 125 < 5_800 ? 5_800 : t + 125) + 125, 2, -came.size()});
+            if (t < 2_000 || t >= 3_000) {
+                events.add(new long[]{t + 25 + 125, 0, 0});
+            }
+        }
+        assertEquals(1, play(events, came, 125, Kernel.BYTES, new ArrayList<>()).failures(CheckType.BLINK_G));
     }
 
     @Test
@@ -769,6 +795,7 @@ class LagChecksTest {
         assertEquals(0, inbound(60, 5_000, 8_000, Held.NETWORK, Kernel.RELAY).failures(CheckType.BLINK_G));
         assertEquals(0, inbound(125, 5_000, 8_000, Held.NETWORK, Kernel.RELAY).failures(CheckType.BLINK_G));
         assertEquals(0, inbound(4, 5_000, 8_000, Held.BOTH_WAYS, Kernel.RELAY).failures(CheckType.BLINK_G));
+        assertEquals(0, inbound(35, 5_000, 8_000, Held.NETWORK, Kernel.FAR_RELAY).failures(CheckType.BLINK_G));
     }
 
     /**

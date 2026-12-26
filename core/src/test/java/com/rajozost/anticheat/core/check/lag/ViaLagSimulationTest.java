@@ -107,9 +107,7 @@ class ViaLagSimulationTest {
         ctx.addListeners(new BacktrackWaitChecks(CheckConfig::defaults, count::accept));
         ctx.addListeners(new BacktrackStepChecks(CheckConfig::defaults, count::accept));
         ctx.addListeners(new FlushChecks(CheckConfig::defaults, count::accept));
-        LagChecks lag = new LagChecks(CheckConfig::defaults, count::accept);
-        ctx.addListeners(lag);
-        LagNetworkSimulationTest.askKernel(cfg, ctx, lag);
+        ctx.addListeners(new LagChecks(CheckConfig::defaults, count::accept));
         ctx.addListeners(new PingSpoofChecks(CheckConfig::defaults, count::accept));
         ctx.addListeners(new KnockbackOrderChecks(CheckConfig::defaults, count::accept));
         new NetworkSimulation(cfg, ctx).run();

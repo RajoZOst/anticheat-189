@@ -57,19 +57,8 @@ class LagNetworkSimulationTest {
         ctx.addTickListener(timer);
         ctx.addListeners(new BacktrackStepChecks(CheckConfig::defaults, count::accept));
         ctx.addListeners(new FlushChecks(CheckConfig::defaults, count::accept));
-        askKernel(cfg, ctx, lag);
         new NetworkSimulation(cfg, ctx).run();
         return failures;
-    }
-
-    /** BlinkG hears from the server's kernel what the client's machine has, as from the plugin's {@code TcpQueueProbe}. */
-    static void askKernel(Config cfg, PlayerContext ctx, LagChecks lag) {
-        cfg.ackMs = Math.round(cfg.up.baseMs);
-        cfg.kernel = (nanos, transactions, everything, roundTrip) -> {
-            if (ctx.latency().oldestPendingAgeNanos(nanos) >= PingSpoofChecks.PENDING_MS * 1_000_000L) {
-                lag.kernelAcked(ctx, transactions, everything, roundTrip, nanos);
-            }
-        };
     }
 
     static final class Scenario {

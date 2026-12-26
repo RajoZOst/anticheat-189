@@ -26,7 +26,7 @@ import java.util.function.Supplier;
  */
 public final class LagChecks extends CheckFamily implements PlayerContext.TickListener,
         PlayerContext.TransactionListener, PlayerContext.KeepAliveListener, PlayerContext.MotionListener,
-        AttackListener {
+        PlayerContext.SocketListener, AttackListener {
 
     private static final CheckType[] TYPES = {CheckType.BACKTRACK_A, CheckType.FAKELAG_A, CheckType.BLINK_B,
             CheckType.BACKTRACK_C, CheckType.BLINK_D, CheckType.FAKELAG_C, CheckType.BLINK_E, CheckType.BLINK_F,
@@ -133,16 +133,9 @@ public final class LagChecks extends CheckFamily implements PlayerContext.TickLi
         share.addTime(nanos, keep, seconds);
     }
 
-    /**
-     * BlinkG: by {@code nanos} the kernel of the machine at the other end had acknowledged every own transaction up to
-     * {@code sequence}. Call on the player's network thread with that thread's time. O(1), no allocation.
-     *
-     * @param everything nothing written was left unacknowledged
-     * @param roundTrip  the kernel's own round trip to that machine, an upper bound
-     *                   ({@link com.rajozost.anticheat.core.latency.KernelRto}), or below 0 if it is not known
-     */
-    public void kernelAcked(PlayerContext player, long sequence, boolean everything, long roundTrip, long nanos) {
-        unread.kernelAcked(player, sequence, everything, roundTrip, nanos);
+    @Override
+    public void onSocketSample(PlayerContext player, long nanos) {
+        unread.onSample(player, nanos);
     }
 
     /**
@@ -150,7 +143,7 @@ public final class LagChecks extends CheckFamily implements PlayerContext.TickLi
      * the transaction it failed on is still unanswered. Never a flag on its own. O(1), no allocation.
      */
     public boolean heldInbound(PlayerContext player, long nanos) {
-        return unread.holding(player, nanos);
+        return unread.holding(player);
     }
 
     /**

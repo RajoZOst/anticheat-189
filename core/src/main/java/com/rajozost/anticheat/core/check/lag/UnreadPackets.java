@@ -6,12 +6,13 @@ import static com.rajozost.anticheat.core.check.lag.LagLine.TICK_NANOS;
 import com.rajozost.anticheat.core.PlayerContext;
 import com.rajozost.anticheat.core.check.SubCheck;
 import com.rajozost.anticheat.core.latency.LatencyTracker;
+import com.rajozost.anticheat.core.latency.SocketAcks;
 import com.rajozost.anticheat.core.util.MinWindow;
 import com.rajozost.anticheat.core.util.Stamps;
 
 /**
  * BlinkG (Blink In): the client's machine has the oldest unanswered own transaction, because its kernel acknowledged it
- * ({@link #kernelAcked}), and since then the game has run more ticks than one frame can without answering it. The game
+ * ({@link SocketAcks}), and since then the game has run more ticks than one frame can without answering it. The game
  * handles what it received at the start of every frame. A network that holds the server's packets holds them before the
  * client's machine, which then acknowledges nothing.
  *
@@ -42,8 +43,8 @@ final class UnreadPackets {
     /** The oldest unanswered transaction when the client's machine was first known to have it (or -1), and when. */
     private long received = -1L;
     private long receivedNanos;
-    /** When the last transaction it failed on was sent. */
-    private long flagged = Stamps.NEVER;
+    /** The last transaction it failed on. */
+    private long flagged = -1L;
     private long late;
     /** The time since {@link #receivedNanos} that does not count because no tick came. */
     private long silent;
@@ -54,20 +55,22 @@ final class UnreadPackets {
         this.series = series;
     }
 
-    /** See {@link LagChecks#kernelAcked}. */
-    void kernelAcked(PlayerContext player, long sequence, boolean everything, long roundTrip, long nanos) {
+    /** {@code nanos}: when the sample of the player's socket reached this thread. */
+    void onSample(PlayerContext player, long nanos) {
+        SocketAcks socket = player.socket();
+        long roundTrip = socket.rttNanos();
         if (roundTrip >= 0) {
             kernel.add(nanos, roundTrip);
         }
         LatencyTracker latency = player.latency();
         long oldest = latency.oldestPendingSequence();
-        if (oldest < 0 || oldest > sequence || oldest == received) {
+        if (oldest < 0 || oldest == received || socket.receivedNanos(oldest) == Stamps.NEVER) {
             return;
         }
         long floor = latency.floorNanos(nanos);
         boolean near = roundTrip >= 0 && floor >= 0 && floor <= MAX_FLOOR_MS * MS
                 && floor - kernel.min(nanos) <= RELAY_MS * MS;
-        if (near || everything && LagLine.judged(floor)) {
+        if (near || socket.allAcknowledged() && LagLine.judged(floor)) {
             received = oldest;
             receivedNanos = nanos;
             silent = 0L;
@@ -87,8 +90,8 @@ final class UnreadPackets {
         silent += Math.max(0L, since - SILENCE_NANOS);
         long held = nanos - receivedNanos - Math.max(late, silent);
         long age = latency.oldestPendingAgeNanos(nanos);
-        if (held > MIN_HELD_MS * MS + Math.round(check.settings().margin * MS) && nanos - age != flagged) {
-            flagged = nanos - age;
+        if (held > MIN_HELD_MS * MS + Math.round(check.settings().margin * MS) && received != flagged) {
+            flagged = received;
             series.fail(player, check, WEIGHT, age, String.format(
                     "a transaction unanswered for %.0fms (floor %.0fms) although the client's machine had acknowledged"
                             + " it %.0fms earlier, while its ticks kept coming", age / 1e6, floor / 1e6,
@@ -97,8 +100,8 @@ final class UnreadPackets {
     }
 
     /** True while the transaction the check failed on is still unanswered. */
-    boolean holding(PlayerContext player, long nanos) {
-        long age = player.latency().oldestPendingAgeNanos(nanos);
-        return age > 0 && nanos - age == flagged;
+    boolean holding(PlayerContext player) {
+        long oldest = player.latency().oldestPendingSequence();
+        return oldest >= 0 && oldest == flagged;
     }
 }
