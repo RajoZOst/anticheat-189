@@ -46,6 +46,9 @@ public final class SimSocket {
     private final ArrayDeque<Long> transactions = new ArrayDeque<>();
     private long acknowledged = -1;
     private long acknowledgedTransaction = -1;
+    /** Linux' round trip and how much it varies (RFC 6298), in ms. */
+    private double roundTrip = -1;
+    private double varies;
     /** Client segments that reach the server while one before them is missing. */
     private final PriorityQueue<Long> waiting = new PriorityQueue<>();
     private long missingUntil = -1;
@@ -124,6 +127,7 @@ public final class SimSocket {
         }
         while (!transactions.isEmpty() && transactions.peek() <= acknowledged) {
             acknowledgedTransaction = transactions.poll();
+            measured(t - acknowledgedTransaction);
         }
         while (!waiting.isEmpty() && waiting.peek() <= t) {
             waiting.poll();
@@ -153,9 +157,23 @@ public final class SimSocket {
             late |= isLate;
             readLoss(t);
             sink.socketSample(nanos(t), nanos(t), peer,
-                    acknowledgedTransaction < 0 ? Stamps.NEVER : nanos(acknowledgedTransaction), since(), -1,
-                    transactions.isEmpty() ? 0 : 60 * transactions.size());
+                    acknowledgedTransaction < 0 ? Stamps.NEVER : nanos(acknowledgedTransaction), since(),
+                    rttMicros(), transactions.isEmpty() ? 0 : 60 * transactions.size());
         }
+    }
+
+    private void measured(double ms) {
+        if (roundTrip < 0) {
+            roundTrip = ms;
+            varies = ms / 2;
+        }
+        varies += (Math.abs(ms - roundTrip) - varies) / 4;
+        roundTrip += (ms - roundTrip) / 8;
+    }
+
+    /** What {@code KernelRto} reads from the retransmission timeout: an upper bound, in microseconds. */
+    private int rttMicros() {
+        return roundTrip < 0 ? -1 : (int) (1_000 * (roundTrip + Math.max(0.0D, 4 * varies - 200)));
     }
 
     private void readLoss(long t) {
