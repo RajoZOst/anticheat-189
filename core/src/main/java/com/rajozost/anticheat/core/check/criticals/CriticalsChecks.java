@@ -11,7 +11,6 @@ import com.rajozost.anticheat.core.combat.AttackResult;
 import com.rajozost.anticheat.core.latency.FreezeDip;
 import com.rajozost.anticheat.core.latency.LatencyTracker;
 import com.rajozost.anticheat.core.self.SelfState;
-import com.rajozost.anticheat.core.version.Protocols;
 import com.rajozost.anticheat.core.version.TickGaps;
 
 import java.util.Arrays;
@@ -84,6 +83,8 @@ public final class CriticalsChecks extends CheckFamily implements PlayerContext.
     static final int MIN_AIR_HELD_D = 6;
     private static final int C = 0;
     private static final int D = 1;
+    /** After a tick that fell this far the next one falls at least as far or lands: a 1.9+ client sends it. */
+    private static final double SENT_DROP = 0.07D;
     private static final CheckType[] TYPES = {CheckType.CRITICALS_C, CheckType.CRITICALS_D};
     private static final long MS = 1_000_000L;
 
@@ -129,6 +130,10 @@ public final class CriticalsChecks extends CheckFamily implements PlayerContext.
     private int phaseTicks;
     private boolean phaseAttacked;
     private boolean phaseUsable;
+    /** Every tick of the phase, of the way up and of the way down sent a packet: their number is known. */
+    private boolean phaseExact;
+    private boolean riseExact;
+    private boolean fallExact;
     private final double[] sorted = new double[NOISE_PHASES];
     private final double[] air = new double[NOISE_PHASES];
     private int airCount;
@@ -146,6 +151,8 @@ public final class CriticalsChecks extends CheckFamily implements PlayerContext.
     private double maxExcess = Double.NaN;
     private boolean hasLastY;
     private double lastY;
+    /** How far the last packet went down. */
+    private double lastDrop;
     private long lastClock;
     private long lastNanos;
     private long fallStartNanos;
@@ -192,8 +199,8 @@ public final class CriticalsChecks extends CheckFamily implements PlayerContext.
                 judgeEvidence(player);
             }
         }
-        if (!Protocols.newerThan18(player.protocol())) {
-            timer(player, nanos, attacked);
+        if (!skips || !player.tickStatusOnly()) {
+            timer(player, nanos, attacked, !skips || player.spans().skippedBeforeTick() == 0);
         }
     }
 
@@ -346,7 +353,11 @@ public final class CriticalsChecks extends CheckFamily implements PlayerContext.
 
     // ---- C -----------------------------------------------------------------------------------------------------
 
-    private void timer(PlayerContext player, long nanos, boolean attacked) {
+    /**
+     * {@code adjacent}: no tick was left out between this packet and the one before. A client that skips idle ticks may
+     * leave out the top of a jump; from there on every tick falls too far to be left out ({@link #SENT_DROP}).
+     */
+    private void timer(PlayerContext player, long nanos, boolean attacked, boolean adjacent) {
         LatencyTracker latency = player.latency();
         boolean onGround = player.self().onGround();
         if (latency.ackedSequence() == 0) {
@@ -357,6 +368,8 @@ public final class CriticalsChecks extends CheckFamily implements PlayerContext.
                 && !player.riding().possiblyRiding(player.selfEntityId(), latency.ackedSequence());
         SelfState self = player.self();
         boolean descending = self.positionExact() && hasLastY && self.y() < lastY;
+        boolean certain = adjacent || lastDrop >= SENT_DROP;
+        lastDrop = descending ? lastY - self.y() : 0.0D;
         if (self.positionExact()) {
             lastY = self.y();
             hasLastY = true;
@@ -366,7 +379,9 @@ public final class CriticalsChecks extends CheckFamily implements PlayerContext.
         lastClock = clock;
         lastNanos = nanos;
         double step = clockStarted ? (nanos - previousNanos) / 1e6D : TICK_MS;
-        frames.tick(step);
+        if (adjacent) {
+            frames.tick(step);
+        }
         if (step * MS > FreezeDip.GAP_NANOS) {
             dip.froze(nanos, nanos - previousNanos);
         }
@@ -375,20 +390,27 @@ public final class CriticalsChecks extends CheckFamily implements PlayerContext.
             startPhase(clock, nanos, onGround);
             return;
         }
+        phaseExact &= certain;
         if (onGround != wasOnGround) {
             frames.late(step);
             endPhase(player, clock, nanos);
             startPhase(clock, nanos, onGround);
             return;
         }
-        if (!onGround && descending && fallTicks == 0) {
-            // The fall starts after the previous tick (the top of the jump): only the way down is measured.
-            fallStartClock = previousClock;
-            fallStartNanos = previousNanos;
-            fallTickMs = longestTick(previousNanos);
+        boolean falling = fallStartClock != NO_FALL;
+        fallExact &= certain;
+        if (!onGround && descending && !falling) {
+            // The fall starts after the previous tick (the top of the jump): only the way down is measured. After a top
+            // that may have been left out it starts with this tick.
+            falling = certain;
+            riseExact = phaseExact;
+            fallExact = true;
+            fallStartClock = certain ? previousClock : clock;
+            fallStartNanos = certain ? previousNanos : nanos;
+            fallTickMs = longestTick(fallStartNanos);
             frames.fallStarts(fallTickMs);
         }
-        if (!onGround && fallStartClock != NO_FALL) {
+        if (!onGround && falling) {
             fallTicks++;
             frames.late(step);
         }
@@ -414,6 +436,9 @@ public final class CriticalsChecks extends CheckFamily implements PlayerContext.
         phaseTicks = 0;
         phaseAttacked = false;
         phaseUsable = true;
+        phaseExact = true;
+        riseExact = false;
+        fallExact = true;
         fallStartClock = NO_FALL;
         fallTicks = 0;
     }
@@ -422,7 +447,7 @@ public final class CriticalsChecks extends CheckFamily implements PlayerContext.
         // The phase ends with this tick: its ticks are the ones since the start, this one included.
         int ticks = phaseTicks + 1;
         boolean combat = phaseAttacked || tick - lastAttackTick <= COMBAT_TICKS;
-        if (!phaseUsable || !combat || ticks < MIN_PHASE_TICKS) {
+        if (!phaseUsable || !(wasOnGround ? phaseExact : fallExact) || !combat || ticks < MIN_PHASE_TICKS) {
             return;
         }
         double ratio = slowness(clock - phaseStartClock, nanos - phaseStartNanos, ticks, phaseTickMs);
@@ -437,7 +462,7 @@ public final class CriticalsChecks extends CheckFamily implements PlayerContext.
         if (ticks > MAX_AIR_TICKS || !phaseAttacked || fallStartClock == NO_FALL || falling < MIN_FALL_TICKS) {
             return;
         }
-        if (ticks > falling) {
+        if (ticks > falling && riseExact) {
             rises[riseNext] = slowness(fallStartClock - phaseStartClock, fallStartNanos - phaseStartNanos,
                     ticks - falling, phaseTickMs);
             riseNext = (riseNext + 1) % rises.length;
