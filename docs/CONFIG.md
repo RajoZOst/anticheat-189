@@ -66,9 +66,9 @@ must follow the project migration policy.
 
 | Key | Shipped default | Meaning and range | Runtime reader |
 | --- | --- | --- | --- |
-| `client-version.kick` | `true` | Whether the version gate rejects 1.9+ clients; boolean. | `VersionGate` |
+| `client-version.kick` | `false` | Whether the version gate rejects 1.9+ clients; boolean. | `VersionGate` |
 | `client-version.kick-unknown` | `true` | Reject unknown negotiated versions; boolean. | `VersionGate` |
-| `client-version.kick-message` | `"&cThis server only allows Minecraft 1.8.9 and 1.7.10.\n&7You joined with %version%. Switch version and join again."` | Rejection message; text, & color codes, literal \n for newline, %version% placeholder. | `VersionGate` |
+| `client-version.kick-message` | `"&cThis server does not allow your Minecraft version.\n&7You joined with %version%. Switch to 1.8.9 and join again."` | Rejection message; text, & color codes, literal \n for newline, %version% placeholder. | `VersionGate` |
 
 ## `alerts`
 
@@ -288,7 +288,7 @@ must follow the project migration policy.
 | --- | --- | --- | --- |
 | `migrations.knockback-displace-off` | `true` | Internal completed-migration marker; boolean, do not edit. | `ConfigMigrations` |
 | `migrations.short-config` | `true` | Internal sparse-config migration marker; boolean, do not edit. | `CheckFileValues` |
-| `migrations.client-version-kick` | `true` | Internal version-gate migration marker; boolean, do not edit. | `ConfigMigrations` |
+| `migrations.client-version-let-in` | `true` | Internal version-gate migration marker; boolean, do not edit. | `ConfigMigrations` |
 | `migrations.prediction-a-setback` | `true` | Internal setback migration marker; boolean, do not edit. | `ConfigMigrations` |
 | `migrations.cancel-hits-on` | `true` | Internal hit cancellation migration marker; boolean, do not edit. | `ConfigMigrations` |
 | `migrations.anti-esp-names-on` | `true` | Internal name-shield migration marker; boolean, do not edit. | `ConfigMigrations` |
