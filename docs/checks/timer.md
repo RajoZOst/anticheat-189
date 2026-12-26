@@ -133,7 +133,7 @@ the small default.
 |---|---|---|
 | threshold | 2.5 | 2.5 |
 | decay (per passed tick) | 0.002 | 0.002 |
-| margin (ms) | 50, minus half the lowest recent RTT | 300 (30 without a freeze in the last 30 s; 0 for a 1.12.2+ client that skips idle ticks) |
+| margin (ms) | 50, minus half the lowest recent RTT | 300 (30 without a freeze in the last 30 s; for a 1.12.2+ client that skips idle ticks 0, and a third of what the setting has above 300) |
 
 ## Measured (2026-10-20)
 
@@ -473,7 +473,8 @@ reminder, tick end, idle filler, use rotations, teleports; freezes, stalls on ei
   sync that dips after a freeze, so there is no freeze allowance and never the whole margin: 100 ms within 30 s of a
   freeze, else 30. Up to 1.12.1 the allowance and the whole margin (300 ms) stay for those 30 s. A client that skips idle
   ticks pays for its frames in each stretch instead (next section) and from 1.12.2 has no margin on top; up to
-  2026-12-26 it always had 100 ms, or 300 up to 1.12.1.
+  2026-12-26 it always had 100 ms, or 300 up to 1.12.1. A setting above the standard 300 still counts for it: a third of
+  the difference, so 600 gives it 100 ms (`TimerModernClientTest.anOwnersWiderMarginCounts`).
 - **Standing still is no freeze (2026-12-26).** A client that skips idle ticks sends nothing for up to a second. Up to
   1.12.1 that passed for a freeze, so a player who stood still now and then always had the whole margin and a new second
   of allowance. A frozen client answers nothing either, so the gap between the answers must be as long.

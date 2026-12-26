@@ -3,6 +3,7 @@ package com.rajozost.anticheat.core.check.timer;
 import com.rajozost.anticheat.core.ConnectionEvents;
 import com.rajozost.anticheat.core.PlayerContext;
 import com.rajozost.anticheat.core.check.CheckConfig;
+import com.rajozost.anticheat.core.check.CheckSettings;
 import com.rajozost.anticheat.core.check.CheckType;
 import com.rajozost.anticheat.core.check.Violation;
 import com.rajozost.anticheat.core.check.timer.ModernTimerSimulation.Config;
@@ -218,6 +219,53 @@ class TimerModernClientTest {
                 c.useSpamUses = uses;
                 Result r = ModernTimerSimulation.run(c, 1);
                 assertTrue(r.caughtAfter >= 0 && r.caughtAfter <= 10, c + ": " + r);
+            }
+        }
+    }
+
+    // ---- TimerB's margin ----------------------------------------------------------------------------------------
+
+    /** TimerB failures of a sprinting client whose last {@code late} ticks took 60 ms each, at 100 fps. */
+    private static long failedWhenSlow(int protocol, double margin, int late) {
+        CheckSettings standard = CheckType.TIMER_B.rule().settings;
+        CheckConfig owner = CheckConfig.defaults().with(CheckType.TIMER_B,
+                new CheckSettings(true, true, standard.threshold, standard.decay, margin));
+        TimerChecks timer = new TimerChecks(() -> owner, v -> { });
+        PlayerContext player = new PlayerContext(UUID.randomUUID(), "t");
+        player.addListeners(timer);
+        player.clientVersion(0, protocol);
+        player.serverJoinGame(0, 1);
+        player.serverHealth(0, 10.0F, 20);
+        short id = 0;
+        long next = 0;
+        for (int ms = 0, ticks = 0; ticks < 60 + late; ms += 10) {
+            if (ms % 50 == 0) {
+                player.serverTransaction(1000 * MS + ms * MS, 0, --id, false);
+            } else if (ms % 50 == 20) {
+                player.clientTransaction(1000 * MS + ms * MS, 0, id, true);
+            }
+            if (ms >= next) {
+                player.clientFlying(1000 * MS + ms * MS + 1, true, 0.5D, 64.0D, ticks * 0.2806D, true, 0F, 0F, true);
+                next += ++ticks > 60 ? 60 : 50;
+            }
+        }
+        return timer.failures(CheckType.TIMER_B);
+    }
+
+    /**
+     * A client from 1.12.2 that skips idle ticks has nothing of the standard margin, but a third of what an owner adds to
+     * it.
+     */
+    @Test
+    void anOwnersWiderMarginCounts() {
+        double standard = CheckType.TIMER_B.rule().settings.margin;
+        for (int protocol : new int[]{340, 765, 767}) {
+            // {margin, late ticks that pass, late ticks that fail}
+            for (double[] c : new double[][]{{0, 15, 25}, {standard, 15, 25}, {standard + 300, 25, 35},
+                    {standard + 600, 35, 50}}) {
+                String what = protocol + " with a margin of " + c[0];
+                assertEquals(0L, failedWhenSlow(protocol, c[0], (int) c[1]), what + ", " + c[1] + " slow ticks");
+                assertTrue(failedWhenSlow(protocol, c[0], (int) c[2]) > 0, what + ", " + c[2] + " slow ticks");
             }
         }
     }
