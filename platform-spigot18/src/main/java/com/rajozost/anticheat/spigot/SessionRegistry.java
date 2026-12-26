@@ -28,6 +28,8 @@ public final class SessionRegistry {
     private volatile boolean viaTickEnd;
     /** The options of ViaVersion on this server ({@code ViaSettings} bits), -1 without it (set once at enable). */
     private volatile int viaSettings = -1;
+    /** The checks read each 1.8 client's own blocks ({@code client-blocks}; set once at enable). */
+    private volatile boolean clientBlocks;
     /** The server engine (set once at enable, before the first session). */
     private volatile ServerEngine engine;
 
@@ -50,6 +52,10 @@ public final class SessionRegistry {
         viaSettings = settings;
     }
 
+    void clientBlocks(boolean on) {
+        clientBlocks = on;
+    }
+
     void engine(ServerEngine engine) {
         this.engine = engine;
     }
@@ -66,7 +72,7 @@ public final class SessionRegistry {
     }
 
     Session create(User user) {
-        Session session = new Session(user, viaTickEnd, viaSettings, viaAttackSpeed, engine);
+        Session session = new Session(user, viaTickEnd, viaSettings, viaAttackSpeed, clientBlocks, engine);
         session.startedLate(user.getUUID() != null && online.remove(user.getUUID()));
         checks.registry().attach(session);
         for (Consumer<Session> l : createListeners) {
