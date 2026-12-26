@@ -83,7 +83,9 @@ public final class Session {
     /** The checks of {@link #checks} the main thread asks for every tick. */
     final DrainedChecks drained = new DrainedChecks();
     private final BlockSync blockSync = new BlockSync();
-    /** For a 1.8 client, with {@link OwnBlocks#ON}. */
+    /** {@code client-blocks} in config.yml. */
+    private final boolean clientBlocks;
+    /** For a 1.8 client, with {@link #clientBlocks} or {@link BlocksShadow#ON}. */
     private volatile OwnBlocks ownBlocks;
     private final CameraWatch camera = new CameraWatch();
     /** The server's packets to this client that Cryon failed to read. */
@@ -118,7 +120,9 @@ public final class Session {
      *                       ({@code AntiCheatPlugin.viaAttackSpeed})
      * @param engine         the server engine ({@code ServerEngines.select})
      */
-    Session(User user, boolean viaTickEnd, int viaSettings, float viaAttackSpeed, ServerEngine engine) {
+    Session(User user, boolean viaTickEnd, int viaSettings, float viaAttackSpeed, boolean clientBlocks,
+            ServerEngine engine) {
+        this.clientBlocks = clientBlocks;
         this.user = user;
         this.engine = engine;
         this.context = new PlayerContext(user.getUUID(), user.getName());
@@ -603,8 +607,8 @@ public final class Session {
 
     /** Network thread: the client starts over with an empty world; {@code all}: and is told all it gets from here on. */
     void newOwnWorld(boolean all) {
-        if (OwnBlocks.ON && protocol() == Protocols.V1_8) {
-            OwnBlocks own = ownBlocks == null ? new OwnBlocks() : ownBlocks;
+        if ((clientBlocks || BlocksShadow.ON) && protocol() == Protocols.V1_8) {
+            OwnBlocks own = ownBlocks == null ? new OwnBlocks(clientBlocks) : ownBlocks;
             own.blocks.newWorld(context.latency().sentSequence(), all);
             ownBlocks = own;
         }

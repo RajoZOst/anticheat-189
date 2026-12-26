@@ -64,7 +64,7 @@ class SlotTransactionTest {
                 });
             }
         };
-        session = new Session(user, false, -1, 0.0F, new ModernWire.Engine(Protocols.V1_8) {
+        session = new Session(user, false, -1, 0.0F, true, new ModernWire.Engine(Protocols.V1_8) {
             @Override
             public PacketWrapper<?> transaction(short id) {
                 return new WrapperPlayServerWindowConfirmation(0, id, false);

@@ -196,6 +196,14 @@ must follow the project migration policy.
 | --- | --- | --- | --- |
 | `drain-threads` | `"auto"` | auto or 0–16 workers, clamped; 0 means main thread only. Restart required. | `AntiCheatPlugin` |
 
+## `client-blocks`
+
+[Each client's own blocks](design/player-blocks.md).
+
+| Key | Shipped default | Meaning and range | Runtime reader |
+| --- | --- | --- | --- |
+| `client-blocks` | `true` | PredictionA, Phase, Wall and Interact read the blocks each 1.8 client has (experimental); boolean. Restart required. | `AntiCheatPlugin` |
+
 ## `local-network-test`
 
 [Network](NETWORK.md).
