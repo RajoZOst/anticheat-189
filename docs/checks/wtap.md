@@ -177,7 +177,7 @@ sprint, sneak, jump, sprint hits and Speed effects: 0 failures; a NoStop client 
 ## 1.9+ clients (from 2026-12-22)
 
 WTapA-E judge 1.9+ clients (ViaVersion) by their release's `LocalPlayer.aiStep` (facts: `docs/CLIENT-1.9.md`, "Sprint
-resets"). Only flags. The rules above stay; what differs:
+resets"). The rules above stay; what differs:
 
 - **Which hits stop the sprint.** Only one the attack charge surely let through (`AttackCharge` FULL). After a weaker
   hit a client without the sprint key runs on until the server's echo stops it, the same number of ticks after every

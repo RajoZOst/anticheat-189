@@ -33,8 +33,7 @@ confirmed. A click pressed right before the screen appeared lands once.
 
 1.9-1.11.2 send `C16` before the own inventory as 1.8.9 does and are judged by A and B alike. 1.12+ send none (1.12.2's
 `CPacketClientStatus.State`: respawn and stats only): `ModernRefillChecks` judges them by the last world action (B) and,
-from 1.21.2, by their keys (A), as below. Details and sources: `docs/CLIENT-1.9.md`, "Inventory checks". Only flags for
-1.9+ (`Punisher.viaFlagOnly`).
+from 1.21.2, by their keys (A), as below. Details and sources: `docs/CLIENT-1.9.md`, "Inventory checks".
 
 A 1.9-1.21.1 client sends no flying packet in an idle tick, and behind its inventory it is idle. B therefore adds the
 most ticks the client may have run without one, by the clock of the last second's packets (`TickSpans.tickGap`,

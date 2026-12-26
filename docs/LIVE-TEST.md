@@ -192,7 +192,7 @@ Remove an entry with its fix (#173, the sprint-sized PredictionA failure on a le
 ### 1.9-1.21 clients (`-Dlive.scenario=vialag`, #370)
 
 The same rules for 1.12.2, 1.16.5, 1.20.1 and 1.21.4 bots through ViaVersion, on the Java 17 server, with
-`mitigation.setback-newer-clients: true` (off by default): 84 bots, per release a legit walker, fighter, target and
+the shipped config: 84 bots, per release a legit walker, fighter, target and
 builder at 100, 200 and 300 ms, and Speed, Glide, Timer, Phase and anti-knockback (the fixed pair) each next to its twin.
 Also fails when a bot and the server end more than 0.05 apart (`APART`), when no setback kept a cheat's look, or when a
 teleport reaches the bot with motion or a half relative look (`ModernBot.position21`). Report:

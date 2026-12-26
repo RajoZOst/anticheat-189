@@ -53,6 +53,7 @@ public final class ServerSettings {
     private volatile boolean setbackFirstFail = true;
     private volatile SetbackRules setbackRules = SetbackRules.DEFAULT;
     private volatile boolean timerDrop = true;
+    private volatile boolean stopNewer = true;
     private volatile boolean velocityProbe;
     private volatile long velocityProbeIntervalSeconds = 60L;
     private volatile double velocityProbeVertical = 0.15D;
@@ -99,6 +100,7 @@ public final class ServerSettings {
         setbackFirstFail = values.getBoolean("mitigation.setback-first-fail", true);
         setbackRules = SetbackRules.read(values);
         timerDrop = values.getBoolean("mitigation.timer-drop", true);
+        stopNewer = values.getBoolean("mitigation.newer-clients", true);
         velocityProbe = values.getBoolean("velocity-probe.enabled", false);
         velocityProbeIntervalSeconds = Math.max(10L, values.getLong("velocity-probe.interval-seconds", 60L));
         // Below 0.1 blocks/tick it is lost in a step; above 0.42 it would be a full jump.
@@ -242,6 +244,11 @@ public final class ServerSettings {
 
     public boolean timerDrop() {
         return timerDrop;
+    }
+
+    /** Set 1.9+ clients back and cancel their hits as those of 1.8.9; off: only flag them ({@link Punisher#stops}). */
+    boolean stopNewer() {
+        return stopNewer;
     }
 
     public void setTimerDrop(boolean value, String actor) {

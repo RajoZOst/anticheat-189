@@ -72,9 +72,8 @@ client:
   # alert with every reason; 0 turns ClientI off.
   score-threshold: 3
 
-# Clients that join with another version than 1.8.x through ViaVersion/ViaRewind. 1.7 gets every check (1.7.10 rules);
-# 1.9+ gets most checks with its own release's rules, but alerts only (no setback, blocked hit or ban), except ReachA/B
-# and HitboxA/B. ClientE writes each such join to violations.log.
+# Clients that join with another version than 1.8.x through ViaVersion/ViaRewind. Each is judged with its own release's
+# rules and stopped like a 1.8.9 client (mitigation.newer-clients). ClientE writes each such join to violations.log.
 client-version:
   # true = kick 1.9+ clients (joined through ViaVersion). 1.8.x and 1.7 (ViaRewind) always pass, and so do players with
   # cryon.bypass.
@@ -173,7 +172,7 @@ mitigation:
   cancel-hits-ms: 2000
   # CPS cap (off by default): drop every attack that is a click beyond cps-cap-limit in the last second of client
   # time (20 client ticks, so lag and packet bursts never raise the count) and tell the player in chat (at most every
-  # 3 s). Not a check: nothing is flagged. Native 1.8 clients only. cps-cap-limit: 5-40, also set in /cryon menu.
+  # 3 s). Not a check: nothing is flagged. cps-cap-limit: 5-40, also set in /cryon menu.
   cps-cap: false
   cps-cap-limit: 17
   # Set a player back to its last safe position (on the ground, no movement check failed for 1 s) when a movement
@@ -199,17 +198,18 @@ mitigation:
   # Setbacks keep the player's own look: the teleport turns the view by 0 instead of back to the server's last known
   # rotation (half a round trip old), so the camera never jerks on a setback. Not for 1.7 clients.
   setback-keep-rotation: true
-  # The movement checks set 1.9-1.21 clients (ViaVersion) back too. Off: they only flag them, whatever is set above.
-  setback-newer-clients: false
   # Timer mitigation: a movement packet that is one tick more than real time allows (a TimerA failure)
   # is dropped before the server handles it, so a timer client gets no extra server ticks: no extra movement steps,
   # faster eating, bow or regeneration. Lag bursts are never dropped (TimerA's catch-up allowance covers them; legit
-  # traces never fail TimerA). Needs TimerA enabled. Native 1.8 clients only.
+  # traces never fail TimerA). Needs TimerA enabled.
   timer-drop: true
   # Blink: on every BlinkB, D-F failure (with `mitigate: true`), teleport the player back to where it
   # stood when the held stall began, so a blink moves it nowhere. Not after a server
   # teleport, respawn or world change since the blink began. Players with cryon.bypass are never set back.
   blink-setback: true
+  # Stop cheating 1.9+ clients (ViaVersion) as 1.8.9 ones: setbacks, cancelled hits, dropped ticks. false = only flag
+  # them. Requires more testing than 1.8.9, so most of their flags never count towards an auto-ban.
+  newer-clients: true
 
 # Velocity probe (off by default): now and then (every interval-seconds, randomised +-50 %) a player standing on the
 # ground in open air, out of combat for 5 s, gets a small upward velocity (vertical, blocks/tick, 0.1-0.42; 0.15 is a

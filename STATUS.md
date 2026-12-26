@@ -141,7 +141,7 @@ false flag and lose no detection; a red team searches each cheat's settings for 
 | BadPacketsG | #95 | Merged | Requires more testing | Still sprinting at the end of the tick while blocking with a sword (1.8.9 stops the sprint in the same tick; only C09/window clicks the next tick excuse it). Exact. 0 failures on 191 traces (250 sword/bow uses). Catches NoSlow that keeps the sprint. Alerts, ban-vl 0. 2026-12-20 (red team): only a click on the slot in hand ends the use (one ignored click hid it), and a server slot update ends it only once the client may have processed it (the durability `S2F` after each hit hid it for a round trip). 2026-12-25: a failure is remembered (decay 0.0005), and a block sent while a slot packet is on its way is judged until the client has it (NoItemRelease in crit fights: `SwordFightTest`). |
 | BadPacketsH | #95 | Merged | Requires more testing | Hit, swing, digging or a click in the world with a window proven open (C16/click after the last S2E). Exact. 0 failures on 191 traces (1,738 ticks with an open window). Inventory KillAura/AutoArmor. Alerts, ban-vl 0. |
 | ClientA-D | #119 | Merged | Requires more testing | Brand (`MC\|Brand`) with a forbidden name (A), a forbidden Forge mod from the mod list via an FML probe (B), a forbidden plugin channel (C), the brand does not fit the client (D: vanilla with Forge channels, Forge brand without, two brands, missing). The client's own word: an indication, not proof. Alerts only, ban-vl 0. Unit tests; traces have no plugin messages. |
-| ClientE | #144 | Merged | Requires more testing | Joined as 1.9+ through Via (judged by its release's rules, alerts only except Reach/Hitbox) or with an unknown version (only Reach/Hitbox judge it), once per join. Log only from 2026-12-26, when `client-version.kick` became off by default (old `true` migrated once): 1.9+ clients may join. From 2026-12-20 also unknown versions (logged, kicked by `client-version.kick-unknown`), and with ViaVersion on the proxy the version comes from the proxy (ViaVersion's player details), violations held until then. Unit tests. Alerts, ban-vl 0. |
+| ClientE | #144 | Merged | Requires more testing | Joined as 1.9+ through Via (judged by its release's rules) or with an unknown version (only Reach/Hitbox judge it), once per join. Log only from 2026-12-26, when `client-version.kick` became off by default (old `true` migrated once): 1.9+ clients may join. From 2026-12-20 also unknown versions (logged, kicked by `client-version.kick-unknown`), and with ViaVersion on the proxy the version comes from the proxy (ViaVersion's player details), violations held until then. Unit tests. Alerts, ban-vl 0. |
 | ClientF | #144 | Merged | Requires more testing | The Forge version in the mod list belongs to another version than the protocol (1.8.9 Forge sent in as 1.7/1.9+ via ViaMCP). Unit tests. Alerts, ban-vl 0. |
 | ClientG-I | #234 | Merged | Requires more testing | Hidden/faked clients: the settings packet (C15) not from 1.8.9 or missing (G: locale, view distance 2-32, skin bit 7), a borrowed Lunar brand without Lunar's channel (H), a combined score of A-H (I, one alert per session). Unit tests. Alerts, ban-vl 0. |
 | NukerA | #124 | Merged | Requires more testing | START/FINISH on 2+ different blocks in one tick (1.8.9 only digs the selected block). Exact. 0 failures on 257 traces (1,700+ dig ticks incl. FastMine/Haste/Eff V). Alerts, ban-vl 0. |
@@ -202,7 +202,9 @@ false flag and lose no detection; a red team searches each cheat's settings for 
 **1.7 clients (ViaRewind, protocol 4/5):** from 2026-12-13 every check, with the 1.7.10 movement and packet rules
 (`docs/CLIENT-1.7.md`). 11 synthetic 1.7 patterns in the simulator (0 false flags in scope). Requires more testing.
 
-**1.9+ clients (ViaVersion):** get most checks as version branches, alerts only (`Punisher.VIA_FLAG_ONLY`), and require more testing with real players. Foxtrotplayer
+**1.9+ clients (ViaVersion):** get every check but KillAuraH and CriticalsC as version branches, and require more testing with real players. From
+2026-12-26 a flag stops them as it stops a 1.8.9 client: setbacks, cancelled hits, dropped timer ticks, hits through walls
+refused, fall damage owed for NoFall (`mitigation.newer-clients`, on). Most of their flags never count towards an auto-ban. Foxtrotplayer
 trace (1.9+, 2026-10-26): ReachA 213 flags. From 2026-12-20 the version is also known with
 ViaVersion on the proxy (`docs/checks/client.md`), and Reach/Hitbox use each release's own geometry (border, eye
 heights per pose, look formula and rotation, move threshold; read from the decompiled clients, `docs/CLIENT-1.9.md`);
@@ -212,38 +214,37 @@ run without a packet (`SkippedTicks`, `IdleSkips`; before, `SteadyTickGate` drop
 team (reach cheat leaving out packets): 20-82 % of hits beyond 3.0 found against Grim's 1.9+ rules' 17-53 %, 0 legit
 failures in simulated 1.12.2/1.18.2/1.21.4 clients. From 2026-12-21 (#182) every 1.9+ client also gets TimerA/B and
 VelocityE, G and I as version branches (motion cutoff, 1.21.5 horizontal cutoff, 1.14 axis order, 1.16.2 sneak edges in
-the air; skipped idle ticks judged only where the fall proves adjacent ticks, `TickGaps`), only flags (no tick
-dropping, setback or ban). Real 1.21.9+ trace: 0 Timer/Velocity failures; synthetic 1.12.2/1.18.2/1.21.5: 0 legit,
+the air; skipped idle ticks judged only where the fall proves adjacent ticks, `TickGaps`). Real 1.21.9+ trace: 0 Timer/Velocity failures; synthetic 1.12.2/1.18.2/1.21.5: 0 legit,
 AntiKB confirmed. Sneaking targets are 1.5 high for
 1.14+. ViaVersion's rotation packet before a 1.21+ use-item packet is not a tick (attacks before it take its rotation,
 entities may be a tick on). From 2026-12-21 also KillAuraA (the swing directly after the attack, Grim's 1.9+
 `PacketOrderB` rule behind ViaVersion), KillAuraI (triggerbot, the release's pick; only on spans
 proven one tick) and AutoClickerA-J (only intervals of known length; skipped ticks shadow a second of spans but are
-counted once; D and G count intervals of unknown length with the window's tick budget), only flags: legit
+counted once; D and G count intervals of unknown length with the window's tick budget): legit
 1.12.2/1.21.1 in 23 simulated profiles x 20 seeds 0 failures; every-tick, bounded and tight clickers caught as on 1.8.9
 at 40 ms, the every-tick clicker (a cooldown aura on ViaVersion) also under 80 ms of jitter (`docs/CLIENT-1.9.md`). From
 2026-12-22 also GroundSpoofA/B and PredictionA's input rules (each release's sprint, sneak-pose, minor-wall and
-idle-tick rules on its own prediction, only flags): 13 simulated releases with skipped ticks, ping, knockback, hunger and
+idle-tick rules on its own prediction): 13 simulated releases with skipped ticks, ping, knockback, hunger and
 head hitters 0 legit failures, NoFall/NoGround/OmniSprint/wall sprint/sneak sprint/NoJumpDelay flagged on every one
 (`ModernMovementChecksTest`). From 2026-12-22 also PhaseA-D (the release's lowest box, 1.14+ axis order, move
-threshold, `ModernBlocks` shapes; flag only): 0 legit failures, walking into walls flagged on every release (and on a modern server,
-experimental, through the server's own shapes: `docs/checks/phase.md`); and the NoSlow rule (flag only): 0 legit failures, NoSlow
+threshold, `ModernBlocks` shapes): 0 legit failures, walking into walls flagged on every release (and on a modern server,
+experimental, through the server's own shapes: `docs/checks/phase.md`); and the NoSlow rule: 0 legit failures, NoSlow
 flagged on every release.
 From 2026-12-22 (#243) the burst after an uplink stall of more than a second is no longer read as single ticks
 (`SkippedTicks.most`, the client's transaction answers): PredictionA, SpeedA and FlyA (deleted since) failed 1.9-1.21.1 clients there
 (534 failures in six simulated hours of walking with stalls of 1.2 and 2.5 s, now 0), ReachA, ReachB and HitboxB too
 (234 in six hours of fighting, now 0), FastPlaceB, FastBreakA and NukerA where a player built or dug during the stall,
 and every check that needs a span proven one tick trusted it.
-From 2026-12-22 (#261) also KillAuraD, F, G, M, AimH, M and P, only flags: each packet's turn is one tick's, the windows count
+From 2026-12-22 (#261) also KillAuraD, F, G, M, AimH, M and P: each packet's turn is one tick's, the windows count
 the most ticks a span may hold, runs break at a possible skipped tick; crosshair half width 0.3, the release's eyes;
 1.11+ one-frame snaps at low FPS not judged (KillAuraG).
 KnockbackDisplaceC judges every release's mouse (1.13-1.20.4: a rounding per cursor event). The simulation turns as each
 release's decompiled mouse code (1.12.2, 1.16.5, 1.20.1, 1.21.1, 1.21.4): legit no more failures than 1.8.9 with the
 same hand, rotation auras, switch, smoothing and yaw-only assists confirmed on every release.
 From 2026-12-22 (#303) also ScaffoldA-I and FastPlaceA-C with the release's block pick (`version.BlockPick`: eye
-heights, look, pick yaw, 1.14+ hits inside a block, fire from 1.16) and every tick a span may hold, only flags: the
+heights, look, pick yaw, 1.14+ hits inside a block, fire from 1.16) and every tick a span may hold: the
 bridging simulator as 13 releases 0 failures, a scaffold module confirmed on each, 140 vanilla fuzz seeds 0 flags.
-From 2026-12-22 (#303) also InteractA-D, FastBreakA, AutoToolA and NukerA-C, only flags: the release's pick for digs
+From 2026-12-22 (#303) also InteractA-D, FastBreakA, AutoToolA and NukerA-C: the release's pick for digs
 (`BlockPick`, pick border 0 from 1.9, a 1.14+ viewer's crouching covers), its tool and hardness rules
 (`BreakSpeed.modernStrength`: buttons, infested blocks, pistons, hoe from 1.16, shears on vines from 1.16.2) and dig
 order (START before the swing, a swing per digging tick bounding the ticks a span may hold).
@@ -252,20 +253,20 @@ flying packets sent, left out, filled, held back or missing are caught, 900 fuzz
 From 2026-12-22 (#302) also BadPacketsA-V and PacketOrderA-C, each rule with the release's packet facts (transactions and
 pings, 1.13+ window clicks outside the tick, 1.17+ click state ids, ViaVersion's 1.20.5-1.21.4 click answer, teleport
 rotation per release, the riding 1.21.2+ teleport confirmation, use rotations, dropped swings in server windows;
-F/K/L and PacketOrderA/C on spans proven one tick), only flags: 0 flags on 300 fuzzer version seeds (before: BadPacketsL
+F/K/L and PacketOrderA/C on spans proven one tick): 0 flags on 300 fuzzer version seeds (before: BadPacketsL
 272, K 203, PacketOrderC 54). From 2026-12-22 (#302) also InventoryWalkA/B, ChestStealerA-C, RefillA/B, AutoPotB, C,
 FastEatA, FastBowA/B and RegenA (the C16 only up to 1.11.2, 1.13+ clicks between ticks, same-tick and rotation rules on
-spans proven one tick, tick counts as the most each span may hold), only flags.
+spans proven one tick, tick counts as the most each span may hold).
 From 2026-12-22 (#363) also AntiFireballA and B with the release's fireball flight and packet rules (`Fireballs.setVersion`:
 from rest up to 1.20.6, with the spawn's speed on 1.21, speeding up before it moves and stopping at blocks from 1.21.2)
-and every tick a span may hold, only flags: 17 releases, 0 failures in 340,000 simulated hits by hand.
+and every tick a span may hold: 17 releases, 0 failures in 340,000 simulated hits by hand.
 From 2026-12-22 the keys of
 1.21.2+ clients are read in front of ViaVersion (`ViaInputTap`, Via on this server) and judged exactly: JumpA
 (NoJumpDelay: a ground jump under 10 ticks after the last with the jump key down in every tick between) and
-InventoryWalkC (keys down behind a proven window; sneak/sprint keys from 1.21.9), only flags; simulated 1.21.11 clients 0 legit failures, each cheat
+InventoryWalkC (keys down behind a proven window; sneak/sprint keys from 1.21.9); simulated 1.21.11 clients 0 legit failures, each cheat
 caught (`docs/checks/jump.md`, `inventory.md`).
 From 2026-12-22 (#261) also the lag families (Backtrack but E, FakeLag, Blink, TickBase,
-PingSpoof, KnockbackDelay, LagScore), only flags, with ViaVersion on the server or the proxy: ViaVersion's idle packet
+PingSpoof, KnockbackDelay, LagScore), with ViaVersion on the server or the proxy: ViaVersion's idle packet
 is no tick, stalls and slowed ticks of a client that skips idle ticks are told from idle spans, 1.19.4+ keep-alive
 answers deferred behind a frozen window are not PingSpoofA, KnockbackDelayD counts ticks proven by their moves; and
 KnockbackDisplace (A/B up to 1.10, which aim with the knockback's yaw; C up to 1.12.2, 1.8.9's mouse). The
@@ -277,7 +278,7 @@ simulated releases x 6 networks, 0 legit failures; misplace 0.05, a box grown 0.
 confirmed in every fight on every release. From 2026-12-22 (#261) also WallA to WallE with each release's block outlines,
 joins, pick border, eye and sneaking boxes (`docs/checks/wall.md`, "1.9+ clients").
 From 2026-12-22 (#261) also AutoFishA/B (by time, bounded by the fastest round trip) and HorseJumpA
-(the keys ViaVersion repeats from 1.21.2), only flags. Simulated on five to ten releases from 1.9 to 1.21.11 with jitter, lost packets and stalls: legit players do not get confirmed, the modules do (`docs/CLIENT-1.9.md`).
+(the keys ViaVersion repeats from 1.21.2). Simulated on five to ten releases from 1.9 to 1.21.11 with jitter, lost packets and stalls: legit players do not get confirmed, the modules do (`docs/CLIENT-1.9.md`).
 From 2026-12-22 (#265, G1 of #270) Reach/Hitbox and KillAuraI follow the item pick ViaVersion 5.7+ gives 1.21.11+
 clients on a 1.8 server (head yaw, box + 0.1F, hit point within 3.1F; before, such legit hits beyond 3.0 failed
 ReachA): simulated 1.21.11/26.4.1 0 of 52,733 legit hits fail (806 beyond 3.0), reach 3.4 over it 90 % of hits caught.

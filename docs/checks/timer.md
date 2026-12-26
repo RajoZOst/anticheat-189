@@ -424,14 +424,14 @@ sent it may be the only flying packet of an idle tick, and TimerB gets that tick
 4th tick while standing still: 0 failures), unless the span's movement shows that every tick sent a packet of its own
 (`movedEveryTick`): else ten right clicks a second hid a 0.8x timer. The position-and-look packet a 1.17-1.20.6 client
 sends itself before each use-item packet is not a tick either and never stands for one (`UseRotationsTest`: walking with
-a use every 4th tick, 0 failures; as flying packets, before 2026-12-22, they were extra ticks). Only flags: their ticks
-are not dropped (`timer-drop`), until a live test with 1.21 clients.
+a use every 4th tick, 0 failures; as flying packets, before 2026-12-22, they were extra ticks). Their extra ticks
+are dropped as those of 1.8.9 (`timer-drop`, from 2026-12-26).
 
 ## 1.9+ clients that skip idle ticks (from 2026-12-21)
 
 1.9-1.21.1 (and 1.21.2+ before ViaVersion 5.13) send nothing in a tick without movement, rotation or an onGround
 change, apart from a position every 20 ticks; ViaVersion on a proxy fills such ticks with a status-only packet on its
-own 50 ms clock. They are now judged (only flags) instead of skipped:
+own 50 ms clock. They are now judged instead of skipped:
 
 - A status-only packet with unchanged onGround is not a tick (`PlayerContext.tickStatusOnly`): TimerA/C count only
   ticks the client really sent, which a fast timer still speeds up.

@@ -63,7 +63,7 @@ way, a position left out or a respawn make a tick unstrict, so none of them need
 
 ## Other versions
 
-The rules follow the release (`docs/CLIENT-1.9.md`); 1.9+ only flags.
+The rules follow the release (`docs/CLIENT-1.9.md`).
 
 - 1.7.10 has every rule as 1.8.9.
 - 1.14+ sneak by the pose, which is the shift key of the tick before: they are held to SneakSprint only right after a tick

@@ -3,6 +3,7 @@ package com.rajozost.anticheat.core.check.lag;
 import com.rajozost.anticheat.core.PlayerContext;
 import com.rajozost.anticheat.core.check.CheckConfig;
 import com.rajozost.anticheat.core.check.CheckType;
+import com.rajozost.anticheat.core.version.Protocols;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -49,6 +50,8 @@ class LagChecksTest {
         int reportedBlinkF;
         /** The real client order: a frame answers what it received before it runs its ticks. */
         boolean answersFirst;
+        int protocol = Protocols.V1_8;
+        PlayerContext ctx;
 
         Wire(long upMs, long downMs) {
             this.upMs = upMs;
@@ -155,7 +158,10 @@ class LagChecksTest {
             events.sort(Comparator.<long[]>comparingLong(e -> e[0])
                     .thenComparingLong(e -> e[2] == 3 || e[2] == 4 ? -1 : e[1]));
 
-            PlayerContext ctx = new PlayerContext(UUID.randomUUID(), "sim");
+            ctx = new PlayerContext(UUID.randomUUID(), "sim");
+            if (protocol != Protocols.V1_8) {
+                ctx.clientVersion(0L, protocol);
+            }
             LagChecks checks = new LagChecks(CheckConfig::defaults, v -> {
                 if (v.check == CheckType.BLINK_F) {
                     reportedBlinkF++;
@@ -907,9 +913,68 @@ class LagChecksTest {
         for (int i = 0; i < 3; i++) {
             w.attacks.add(5_000L + i * 4_000 + 400);
         }
-        w.run(20_000, (checks, nanos) -> held[checks.heldHit(nanos) ? 0 : 1]++);
+        w.run(20_000, (checks, nanos) -> held[checks.heldHit(w.ctx, nanos) ? 0 : 1]++);
         assertEquals(3, held[0]);
         assertEquals(1, held[1]);
+    }
+
+    /** Only the ticks and hits wait: the game's own answers prove that it runs. */
+    @Test
+    void attacksHeldBackWhileTheGameAnswersAreHeldHits() {
+        Wire w = new Wire(8, 8);
+        w.answersFirst = true;
+        w.holds(w.tickBlinks, 5_000, 4_000, 600, 3, false);
+        for (int i = 0; i < 3; i++) {
+            w.attacks.add(5_000L + i * 4_000 + 40);
+            w.attacks.add(5_000L + i * 4_000 + 560);
+        }
+        int[] held = new int[1];
+        w.run(20_000, (checks, nanos) -> held[0] += checks.heldHit(w.ctx, nanos) ? 1 : 0);
+        assertEquals(6, held[0]);
+    }
+
+    /** It answers what waited and attacks in one frame; its network thread answered keep-alives all along. */
+    @Test
+    void theFirstAttacksAfterAFreezeAreNoHeldHits() {
+        for (int protocol : new int[]{Protocols.V1_8, Protocols.V1_12}) {
+            for (long ping : new long[]{8, 60, 150}) {
+                Wire w = frozen(ping, true, 5_000, 4_000, new long[]{300, 700, 2_400}, 6);
+                w.protocol = protocol;
+                for (long[] hitch : w.hitches) {
+                    w.attacks.add(hitch[0] + 200);
+                    w.attacks.add(hitch[1] + 60);
+                }
+                int[] held = new int[1];
+                w.run(35_000, (checks, nanos) -> held[0] += checks.heldHit(w.ctx, nanos) ? 1 : 0);
+                assertEquals(0, held[0], "protocol " + protocol + ", " + ping + " ms");
+            }
+        }
+    }
+
+    /** A 1.9-1.21.1 player who stands still writes no tick for up to a second, and a swing then is no held one. */
+    @Test
+    void attacksAfterStandingStillAreNoHeldHits() {
+        for (int protocol : new int[]{Protocols.V1_8, Protocols.V1_12, Protocols.V1_21}) {
+            Wire w = probed(8, 8);
+            w.protocol = protocol;
+            w.holds(w.noTicks, 5_000, 4_000, 990, 3, false);
+            for (int i = 0; i < 3; i++) {
+                w.attacks.add(5_000L + i * 4_000 + 400);
+                w.attacks.add(5_000L + i * 4_000 + 1_030);
+            }
+            int[] held = new int[1];
+            w.run(20_000, (checks, nanos) -> held[0] += checks.heldHit(w.ctx, nanos) ? 1 : 0);
+            assertEquals(protocol == Protocols.V1_8 ? 6 : 0, held[0], "protocol " + protocol);
+        }
+        Wire blink = probed(8, 8);
+        blink.protocol = Protocols.V1_12;
+        blink.holds(blink.blinks, 5_000, 4_000, 1_500, 3, false);
+        for (int i = 0; i < 3; i++) {
+            blink.attacks.add(5_000L + i * 4_000 + 400);
+        }
+        int[] held = new int[1];
+        blink.run(20_000, (checks, nanos) -> held[0] += checks.heldHit(blink.ctx, nanos) ? 1 : 0);
+        assertEquals(3, held[0]);
     }
 
     @Test

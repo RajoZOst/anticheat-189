@@ -335,7 +335,8 @@ class LiveHumansTest {
      * Newer clients through ViaVersion on the server (scenario {@code via}): 1.12.2, 1.16.5, 1.20.1 and 1.21.4 PvP
      * pairs, a 1.21.4 player against a 1.8.9 one, walkers, sneak bridging and parkour of every release, swimming on
      * 1.12.2 (1.13+ water physics are not in the core's {@code PlayerPhysics}), straight; at 150 ms the PvP pairs and
-     * the 1.16.5 and 1.21.4 bridgers and parkour runners. Two reach controls must be caught.
+     * the 1.16.5 and 1.21.4 bridgers and parkour runners. Two reach controls must be caught and lose hits, no legit bot
+     * may ({@link RefusedHits}).
      */
     static List<Human> viaHumans() {
         List<Human> h = new ArrayList<>();
@@ -602,6 +603,7 @@ class LiveHumansTest {
             if (via) {
                 problems.addAll(BlockCheckCounts.unjudged(humans, BlockCheckCounts.read(server, humans), seconds,
                         report));
+                problems.addAll(RefusedHits.problems(server, humans));
             }
             if ("pvp".equals(outName)) {
                 problems.addAll(HeldHits.problems(server, humans, report));
