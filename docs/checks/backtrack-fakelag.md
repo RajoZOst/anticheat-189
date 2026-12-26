@@ -483,6 +483,10 @@ the first second on a bad line and stalls more than 200 ms, or whose downlink fr
 case the target was not where they hit any more. Raise `margin` (blocks; 0.28 is one tick of sprinting) or disable
 BacktrackE to give them the hit.
 
+**Behind a proxy (2026-12-26).** The floor in the next section is the player's own part of it behind TCPShield, HAProxy and
+other proxies that end TCP (`latency/ProxyLeg`): a lost segment is sent again over that part only, so a detour does not
+widen the window, nor the silence the uplink clock dates (below). Measured in `../NETWORK.md`.
+
 **Slow lines (floor above 80 ms, 2026-12-06, review B4).** Until now BacktrackE did not judge them: Clumsy lag on a
 160-340 ms floor holds 250-650 ms in fights, and lifting the gate alone refused 88 legit hits in 4 traces
 (legit-player-lag75-drop3 55, legit-player-lag-340ms 29, legit-player-02 3, legit-lag75-delta002-02 1), all but one

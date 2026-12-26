@@ -6,6 +6,7 @@ import com.rajozost.anticheat.core.sim.NetworkSimulation.Config;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -90,6 +91,27 @@ class ProxyLineSimulationTest {
         });
     }
 
+    /** A lost packet holds the view back no longer because the server is far behind the edge. */
+    @Test
+    void hitsOnPositionsTheTargetLeftAreRefusedAsWithoutTheDetour() {
+        long[] refused = new long[3];
+        long judged = 0;
+        for (long seed = 1; seed <= 4; seed++) {
+            for (int where = 0; where < refused.length; where++) {
+                Config c = line(30, where == 0 ? 0 : 130, seed);
+                c.proxyKnown = where == 1;
+                c.cheat = Cheat.BACKTRACK;
+                c.cheatMs = 150;
+                long[] hits = BacktrackWindowSimulationTest.run(c);
+                refused[where] += hits[1];
+                judged += where == 0 ? hits[0] : 0;
+            }
+        }
+        String all = Arrays.toString(refused) + " of " + judged;
+        assertTrue(refused[1] > 0.6D * refused[0], all);
+        assertTrue(refused[1] > 10 * refused[2], "the proxy's distance makes no difference: " + all);
+    }
+
     private static void assertCaught(CheckType check, Consumer<Config> cheat) {
         List<Config> runs = new ArrayList<>();
         for (int proxy : new int[]{0, 110}) {
@@ -132,6 +154,15 @@ class ProxyLineSimulationTest {
                 }
             }
         }
+        long judged = 0;
+        long refused = 0;
+        for (Config c : runs) {
+            long[] hits = BacktrackWindowSimulationTest.run(c);
+            judged += hits[0];
+            refused += hits[1];
+        }
+        // A packet lost twice costs a hit now and then, with and without a proxy (6 of 70,000 at 2 % loss).
+        assertTrue(refused * 5_000 < judged, refused + " of " + judged + " hits refused");
         List<Map<CheckType, Integer>> confirmed = confirmed(runs);
         int flagged = 0;
         for (Map<CheckType, Integer> one : confirmed) {

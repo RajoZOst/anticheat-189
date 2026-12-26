@@ -90,6 +90,17 @@ the longest one the 80 ms limit and Blink's lengths.
 | Honest: 0.5-4 % loss / Wi-Fi stalls, of 400 each | 0 / 0 | 1 / 1 | 0 / 1 |
 | Honest: a stream that fills the line, of 400 | 0 | 5 | 3 |
 
+BacktrackE and hit validation gave every line above 80 ms a wider window for old positions, and took the detour for such a
+line. Their window follows the player's own part now, and so does the silence an uplink burst may explain
+(`UplinkClock`):
+
+| Simulated, ping 100-220 ms, 10-70 ms of it the player's own, about 74,000 hits each | Hits refused before | Now | Without the detour |
+|---|---|---|---|
+| Backtrack 100 / 150 / 200 / 300 ms | 0.7 / 12 / 35 / 53 % | 8 / 35 / 49 / 55 % | 15 / 40 / 50 / 55 % |
+| Backtrack while it pays, 150 / 250 ms | 4 / 25 % | 15 / 28 % | 19 / 27 % |
+| Honest: 0.5-4 % loss | 2 hits | 3 hits | 4 hits |
+| Honest: Wi-Fi stalls / jitter / a stream / long frames | 0 | 0 | 0 / 0 / 2 / 0 hits |
+
 An honest player behind the proxy is judged like the same player without it, no better and no worse. The remaining cost of
 the detour: up to 24 ms of it still count as the player's, so the limit is about 60 ms to the edge instead of 80.
 
