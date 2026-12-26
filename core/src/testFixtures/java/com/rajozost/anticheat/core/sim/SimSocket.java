@@ -1,7 +1,6 @@
 package com.rajozost.anticheat.core.sim;
 
 import com.rajozost.anticheat.core.ConnectionEvents;
-import com.rajozost.anticheat.core.latency.KernelRto;
 import com.rajozost.anticheat.core.latency.LatencyTracker;
 import com.rajozost.anticheat.core.util.Stamps;
 
@@ -37,7 +36,6 @@ public final class SimSocket {
 
     private static final long MS = 1_000_000L;
     private static final long CALM_EVERY_MS = 1_000;
-    private static final double RTO_MIN_MS = KernelRto.DEFAULT_RTO_MIN_NANOS / 1e6;
 
     private Random random;
     private NetworkSimulation.Link up;
@@ -45,22 +43,17 @@ public final class SimSocket {
     private final LatencyTracker latency = new LatencyTracker();
     /** Written by the server, received by the client's machine and not acknowledged yet, by when they were written. */
     private long received = -1;
-    /** When the first packet it received since its last acknowledgement was written, or -1. */
-    private long firstReceived = -1;
     private int unacknowledged;
     private long ackDue = Long.MAX_VALUE;
-    /** Acknowledgements on their way: {when they reach the server, up to what was written when, and from when on}. */
+    /** Acknowledgements on their way: {when they reach the server, up to what was written when}. */
     private final PriorityQueue<long[]> acks = new PriorityQueue<>((a, b) -> Long.compare(a[0], b[0]));
     /** Transactions written and not acknowledged: when. */
     private final ArrayDeque<Long> transactions = new ArrayDeque<>();
     private long acknowledged = -1;
     private long acknowledgedTransaction = -1;
-    /** Linux's round trip, its deviation, the largest one of this round trip, which began then, and what the RTO adds (ms). */
-    private double srtt = -1;
-    private double deviation;
-    private double worstDeviation;
-    private double rttvar = RTO_MIN_MS;
-    private long roundStart;
+    /** Linux' round trip and how much it varies (RFC 6298), in ms. */
+    private double roundTrip = -1;
+    private double varies;
     /** Client segments that reach the server while one before them is missing. */
     private final PriorityQueue<Long> waiting = new PriorityQueue<>();
     private long missingUntil = -1;
@@ -91,9 +84,8 @@ public final class SimSocket {
     /** A packet the server wrote at {@code written} reached the client's machine. */
     void clientReceived(long t, long written, long lineOpen) {
         received = Math.max(received, written);
-        firstReceived = firstReceived < 0 ? written : firstReceived;
         if (acksPass) {
-            send(t + Math.round(up.baseMs));
+            acks.add(new long[]{t + Math.round(up.baseMs), received});
         } else if (++unacknowledged >= 2) {
             acknowledge(t, lineOpen);
         } else {
@@ -106,13 +98,8 @@ public final class SimSocket {
         unacknowledged = 0;
         ackDue = Long.MAX_VALUE;
         if (random.nextDouble() >= up.loss) {
-            send(lineOpen + Math.round(up.baseMs + random.nextDouble() * up.jitterMs));
+            acks.add(new long[]{lineOpen + Math.round(up.baseMs + random.nextDouble() * up.jitterMs), received});
         }
-    }
-
-    private void send(long arrival) {
-        acks.add(new long[]{arrival, received, firstReceived});
-        firstReceived = -1;
     }
 
     /**
@@ -129,7 +116,7 @@ public final class SimSocket {
         }
         unacknowledged = 0;
         ackDue = Long.MAX_VALUE;
-        send(arrival);
+        acks.add(new long[]{arrival, received});
     }
 
     /** A client segment reached the server while one before it is missing ({@link NetworkSimulation.Link#tcp}). */
@@ -143,14 +130,11 @@ public final class SimSocket {
             acknowledge(t, lineOpen);
         }
         while (!acks.isEmpty() && acks.peek()[0] <= t) {
-            long[] ack = acks.poll();
-            if (ack[1] > acknowledged && ack[2] >= 0) {
-                estimate(ack[2], ack[0]);
-            }
-            acknowledged = Math.max(acknowledged, ack[1]);
+            acknowledged = Math.max(acknowledged, acks.poll()[1]);
         }
         while (!transactions.isEmpty() && transactions.peek() <= acknowledged) {
             acknowledgedTransaction = transactions.poll();
+            measured(t - acknowledgedTransaction);
         }
         while (!waiting.isEmpty() && waiting.peek() <= t) {
             waiting.poll();
@@ -180,36 +164,23 @@ public final class SimSocket {
             late |= isLate;
             readLoss(t);
             sink.socketSample(nanos(t), nanos(t), peer,
-                    acknowledgedTransaction < 0 ? Stamps.NEVER : nanos(acknowledgedTransaction), since(), rttMicros(),
-                    transactions.isEmpty() ? 0 : 60 * transactions.size());
+                    acknowledgedTransaction < 0 ? Stamps.NEVER : nanos(acknowledgedTransaction), since(),
+                    rttMicros(), transactions.isEmpty() ? 0 : 60 * transactions.size());
         }
     }
 
-    /** What was written at {@code sent} is acknowledged now: Linux's estimate ({@code tcp_rtt_estimator}). */
-    private void estimate(long sent, long t) {
-        double error = t - sent - srtt;
-        if (srtt < 0) {
-            srtt = t - sent;
-            deviation = 2 * srtt;
-            worstDeviation = rttvar = Math.max(deviation, RTO_MIN_MS);
-            roundStart = t;
-            return;
+    private void measured(double ms) {
+        if (roundTrip < 0) {
+            roundTrip = ms;
+            varies = ms / 2;
         }
-        srtt += error / 8;
-        double more = Math.abs(error) - deviation / 4;
-        deviation += error < 0 && more > 0 ? more / 8 : more;
-        worstDeviation = Math.max(worstDeviation, deviation);
-        rttvar = Math.max(rttvar, worstDeviation);
-        if (sent >= roundStart) {
-            rttvar -= (rttvar - worstDeviation) / 4;
-            worstDeviation = RTO_MIN_MS;
-            roundStart = t;
-        }
+        varies += (Math.abs(ms - roundTrip) - varies) / 4;
+        roundTrip += (ms - roundTrip) / 8;
     }
 
+    /** What {@code KernelRto} reads from the retransmission timeout: an upper bound, in microseconds. */
     private int rttMicros() {
-        return srtt < 0 ? -1 : (int) (KernelRto.srttUpperNanos((long) ((srtt + rttvar) / 10),
-                KernelRto.DEFAULT_RTO_MIN_NANOS) / 1_000L);
+        return roundTrip < 0 ? -1 : (int) (1_000 * (roundTrip + Math.max(0.0D, 4 * varies - 200)));
     }
 
     private void readLoss(long t) {

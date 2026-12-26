@@ -70,12 +70,14 @@ class TickDueTest {
     }
 
     @Test
-    void theMarginFollowsHowLateTheTicksAreAndIsWiderFor17() {
+    void theMarginFollowsHowLateTheTicksAre() {
         for (int n = 1; n <= 600; n++) {
             tick(n, 20 + (n % 4 == 0 ? 0 : 60));
         }
         assertEquals(35 * MS, due.marginNanos());
-        due.onTick(601 * 50 * MS + 80 * MS, true, true);
-        assertTrue(due.marginNanos() > 50 * MS, "margin " + due.marginNanos());
+        for (int n = 601; n <= 800; n++) {
+            tick(n, 20 + (n % 8 == 0 ? 0 : 120));
+        }
+        assertEquals(Stamps.NEVER, due.dueNanos(), "a line that rarely lets a tick through in time");
     }
 }

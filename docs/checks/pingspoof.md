@@ -126,8 +126,8 @@ least half of them are held. 6 held seconds among the latest 10 judged give a fa
 gives one more. Every failure adds 1, and every clean second subtracts 0.1. It is confirmed at 2.5. Alerts only.
 
 **1.7.10** writes its small packets together until the ones before are acknowledged (`TCP_NODELAY` is false in its
-`NetworkManager`; 1.8.9 sets it true), so its ticks and answers wait up to a round trip in its own socket. Its margin may
-therefore grow to 75 ms, and from ~130 ms ping nothing is judged.
+`NetworkManager`; 1.8.9 sets it true), so its ticks and answers wait up to a round trip in its own socket. That and the
+server's own 40 ms delay are added to its margin, and from ~130 ms ping nothing is judged.
 
 **Limitation.** Holds under ~100 ms are not counted (the margin and the wait for a tick).
 
@@ -137,7 +137,7 @@ connection for the game. Freezes do not fail (see 2026-11-28).
 
 **Measured.** Requires more testing on real players. `PingSpoofChecksTest`, `TickDueTest`, and the network simulator
 (`LagNetworkSimulationTest`, `KernelHoldSimulationTest`: 1.7 and 1.8 clients, 20-250 ms ping, jitter, loss, Wi-Fi, full
-uplink, 20-200 fps): 0 failures on legit lines.
+uplink, 20-200 fps, ticks of up to 48 ms): 0 failures on legit lines.
 - Legit at 20 ms with frame wait, one 400 ms freeze and Windows delayed ACK (200 ms): 0 failures.
 - FakeLag 350 ms for 15 s: fails and is confirmed.
 - FakeLag 350 ms at 80 and 200 ms ping: fails and is confirmed (before 2026-12-26 nothing was judged above ~40 ms).

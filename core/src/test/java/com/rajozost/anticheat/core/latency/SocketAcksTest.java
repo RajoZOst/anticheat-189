@@ -38,6 +38,25 @@ class SocketAcksTest {
         assertEquals(Stamps.NEVER, acks.receivedNanos(5));
     }
 
+    /** A 1.7 client's socket gathers small packets for a round trip: that much later its ticks may come. */
+    @Test
+    void aLegacyClientsMarginHoldsItsRoundTrip() {
+        for (int i = 1; i <= 60; i++) {
+            long at = i * 50 * MS;
+            acks.onAnswer(at - MS);
+            acks.onTick(at, true, true);
+        }
+        assertFalse(acks.seesHolds(), "no sample");
+        sent(3);
+        sample(200, 50);
+        assertFalse(acks.seesHolds(), "round trip not known");
+        acks.onSample(latency, 220 * MS, ConnectionEvents.PEER_PLAYER, 100 * MS, 0L, 30_000, -1);
+        assertTrue(acks.seesHolds());
+        long legacy = acks.marginNanos();
+        acks.onTick(61 * 50 * MS, true, false);
+        assertEquals(legacy - 70 * MS, acks.marginNanos());
+    }
+
     @Test
     void samplesOfTheKindThatProveNothing() {
         sent(3);
