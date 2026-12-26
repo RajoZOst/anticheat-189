@@ -689,7 +689,7 @@ public final class PlayerContext implements ConnectionEvents, PlayerEvents {
     public void socketSample(long nanos, long readNanos, int peer, long writtenNanos, long inOrderSince, int rttMicros,
                              int queuedBytes) {
         socket.onSample(latency, readNanos, peer, writtenNanos, inOrderSince, rttMicros);
-        leg.onSample(readNanos, peer, rttMicros);
+        leg.onSample(peer, rttMicros, latency.floorNanos(nanos));
         listeners.onSocketSample(nanos);
     }
 

@@ -338,6 +338,8 @@ public final class NetworkSimulation {
         public double proxyMs;
         /** With {@link #proxyMs}: the server's kernel tells the way to the proxy, once a second (Linux). */
         public boolean proxyKnown = true;
+        /** What acknowledgements that wait for a packet to go with add to that way after the first second (ms). */
+        public int proxyAckMs = 20;
         public Cheat cheat = Cheat.NONE;
         public long cheatMs = 100;
         /** BACKTRACK: it holds on for this long after a fight. */
@@ -833,10 +835,11 @@ public final class NetworkSimulation {
         return Math.round(cfg.proxyMs);
     }
 
-    /** What {@code KernelRto} makes of the socket to the proxy: up to 10 ms more than its round trip. */
+    /** What {@code KernelRto} makes of the socket to the proxy: up to 10 ms more than the round trip the kernel saw. */
     private void sampleProxy(long t, long nanos) {
         if (cfg.proxyMs > 0 && cfg.proxyKnown && t % 1_000 == 0) {
-            int upperMs = (int) (2 * cfg.proxyMs / 10) * 10 + 10;
+            double seenMs = 2 * cfg.proxyMs + (t < 1_000 ? 0 : cfg.proxyAckMs);
+            int upperMs = (int) (seenMs / 10) * 10 + 10;
             sink.socketSample(nanos, nanos, ConnectionEvents.PEER_PROXY, Stamps.NEVER, Long.MAX_VALUE, upperMs * 1_000, 0);
         }
     }
