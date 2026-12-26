@@ -124,7 +124,6 @@ public final class PingSpoofChecks extends CheckFamily implements PlayerContext.
             ignored(player, ignoredLater);
         }
         gap.onTick(nanos);
-        kernelHold.onTick(nanos);
     }
 
     @Override
