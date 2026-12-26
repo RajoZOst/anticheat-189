@@ -698,11 +698,10 @@ public enum CheckType {
     CLIENT_D("Client", "D", "brand does not fit the client (spoofed or tampered)",
             "The brand does not match the client (fake, sent twice, missing).",
             Rule.standard().noMitigation()),
-    /** Joined with another protocol than 1.8's through ViaVersion/ViaRewind; only Reach/Hitbox judge it. */
-    CLIENT_E("Client", "E", "joined with a version only Reach/Hitbox judge (1.9+)",
-            "Joined with a version other than 1.8 (Via): only Reach/Hitbox, Timer, Velocity, KillAura, "
-                    + "AutoClicker and PredictionA judge it.",
-            Rule.standard().noMitigation()),
+    /** Joined as 1.9+ through ViaVersion, or with an unknown version. No sign of cheating: logged, never rated. */
+    CLIENT_E("Client", "E", "joined with another version than 1.8 (1.9+)",
+            "Joined with a newer version than 1.8 (Via). Not cheating: only written to the log.",
+            Rule.standard().noMitigation().logOnly()),
     /** The Forge version in the mod list belongs to another Minecraft version than the protocol (ViaMCP spoof). */
     CLIENT_F("Client", "F", "Forge version does not fit the joined version (version switcher)",
             "The Forge version does not match the version it joined with (version switcher).",

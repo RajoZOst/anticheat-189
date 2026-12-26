@@ -23,14 +23,15 @@ final class ConfigMigrations {
     /** Set in config.yml once anti-esp names (on), equipment (off) and show-real-name-in-tab (gone) were migrated. */
     static final String ANTI_ESP_DEFAULTS_MIGRATION = "migrations.anti-esp-names-on";
 
-    /** Set in config.yml once client-version.kick has been switched on (it was off until 2026-12-16). */
-    static final String VERSION_KICK_MIGRATION = "migrations.client-version-kick";
+    /** Set in config.yml once client-version.kick has been switched off (it was on from 2026-12-16 to 2026-12-26). */
+    static final String VERSION_LET_IN_MIGRATION = "migrations.client-version-let-in";
 
     private static final String KICK_MESSAGE_PATH = "client-version.kick-message";
 
-    /** Earlier defaults of client-version.kick-message (Danish, then English without the version). */
+    /** Earlier defaults of client-version.kick-message. */
     private static final String[] OLD_KICK_MESSAGES = {
-            "&cDenne server kr\u00e6ver Minecraft 1.8.9.", "&cThis server requires Minecraft 1.7.10 or 1.8.9."};
+            "&cDenne server kr\u00e6ver Minecraft 1.8.9.", "&cThis server requires Minecraft 1.7.10 or 1.8.9.",
+            "&cThis server only allows Minecraft 1.8.9 and 1.7.10.\n&7You joined with %version%. Switch version and join again."};
 
     /** The default {@code punishment.ban-command} before the rename. */
     static final String OLD_BAN_COMMAND = "ban {player} [AntiCheat] Unfair advantage ({check})";
@@ -163,6 +164,8 @@ final class ConfigMigrations {
             {CheckType.AUTOBLOCK_A, "decay", 0.05D},
             {CheckType.AUTOBLOCK_B, "decay", 0.05D},
             {CheckType.BADPACKETS_G, "decay", 0.05D},
+            // 2026-12-26: 1.9+ clients may join by default, so a newer version is no longer worth an alert.
+            {CheckType.CLIENT_E, "alerts", true},
             // 2026-12-26: the hold is measured to the last tick before the answer, without the frame it waited for.
             {CheckType.PINGSPOOF_D, "margin", 100.0D},
     };
@@ -214,15 +217,16 @@ final class ConfigMigrations {
             migrated = true;
             log.accept("config.yml: punishment.ban-command was the old default, now " + ServerSettings.DEFAULT_BAN_COMMAND);
         }
-        // 1.9+ clients were let in (judged by Reach/Hitbox only) until 2026-12-16; once, the old default false becomes
-        // true, so an owner who sets it false again afterwards keeps it.
-        if (!file.getBoolean(VERSION_KICK_MIGRATION)) {
-            if (file.isSet("client-version.kick") && !file.getBoolean("client-version.kick")) {
-                file.set("client-version.kick", true);
-                log.accept("config.yml: client-version.kick was the old default false, now true"
-                        + " (1.9+ clients are kicked; set it to false to let them in)");
+        // 1.9+ clients were kicked by default from 2026-12-16 to 2026-12-26; once, the old default true becomes false, so
+        // an owner who sets it true again afterwards keeps it.
+        if (!file.getBoolean(VERSION_LET_IN_MIGRATION)) {
+            if (file.getBoolean("client-version.kick")) {
+                file.set("client-version.kick", false);
+                log.accept("config.yml: client-version.kick was the old default true, now false"
+                        + " (1.9+ clients may join; set it to true to keep them out)");
             }
-            file.set(VERSION_KICK_MIGRATION, true);
+            file.set("migrations.client-version-kick", null);
+            file.set(VERSION_LET_IN_MIGRATION, true);
             migrated = true;
         }
         // The owner, 2026-11-17: impossible and lagged hits are dropped by default. Once, so an owner who turns one off

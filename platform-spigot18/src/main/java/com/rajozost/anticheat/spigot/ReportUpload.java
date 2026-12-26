@@ -2,9 +2,6 @@ package com.rajozost.anticheat.spigot;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
-import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
@@ -17,7 +14,6 @@ import java.util.Locale;
  */
 final class ReportUpload {
 
-    private static final int CONNECT_TIMEOUT_MS = 10_000;
     private static final int READ_TIMEOUT_MS = 60_000;
     private static final String BOUNDARY = "----cryon-report-7d1f3a9c";
 
@@ -92,40 +88,9 @@ final class ReportUpload {
     static int send(String url, String message, String fileName, byte[] gzip) throws IOException {
         boolean discord = discord(url);
         byte[] body = discord ? discordBody(message, fileName, gzip) : gzip;
-        HttpURLConnection c = null;
-        try {
-            c = (HttpURLConnection) new URL(url).openConnection();
-            c.setConnectTimeout(CONNECT_TIMEOUT_MS);
-            c.setReadTimeout(READ_TIMEOUT_MS);
-            c.setInstanceFollowRedirects(false);
-            c.setDoOutput(true);
-            c.setRequestMethod("POST");
-            c.setRequestProperty("User-Agent", "Cryon-AntiCheat");
-            c.setRequestProperty("Content-Type", discord ? "multipart/form-data; boundary=" + BOUNDARY
-                    : "application/gzip");
-            if (!discord) {
-                c.setRequestProperty("X-Cryon-Report", fileName);
-            }
-            c.setFixedLengthStreamingMode(body.length);
-            try (OutputStream out = c.getOutputStream()) {
-                out.write(body);
-            }
-            int code = c.getResponseCode();
-            InputStream in = code >= 400 ? c.getErrorStream() : c.getInputStream();
-            if (in != null) {
-                byte[] skip = new byte[1024];
-                while (in.read(skip) > 0) {
-                    // Drained so the connection can be reused; the body is never logged (it may echo the URL).
-                }
-                in.close();
-            }
-            return code;
-        } catch (IOException e) {
-            throw new IOException(e.getClass().getSimpleName());
-        } finally {
-            if (c != null) {
-                c.disconnect();
-            }
-        }
+        return (discord
+                ? HttpPost.send(url, body, READ_TIMEOUT_MS, "Content-Type", "multipart/form-data; boundary=" + BOUNDARY)
+                : HttpPost.send(url, body, READ_TIMEOUT_MS, "Content-Type", "application/gzip", "X-Cryon-Report",
+                        fileName)).code;
     }
 }

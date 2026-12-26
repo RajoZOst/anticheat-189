@@ -5,7 +5,7 @@ server) gets every check, like a 1.8.9 client. ViaRewind turns its packets into 
 1.8 protocol; where the 1.7.10 client itself behaves differently, the checks follow the 1.7.10 client. Each rule
 below was read from the decompiled 1.7.10 client (`client.jar` e80d9b3b, Vineflower) and compared with 1.8.9.
 1.9+ clients (ViaVersion) are judged by their own release's rules ([`CLIENT-1.9.md`](CLIENT-1.9.md)), alerts only (ClientE
-reports them; `client-version.kick`, on by default, kicks them).
+logs them; `client-version.kick`, off by default, keeps them out).
 
 The protocol is known at join (`Session`, PacketEvents' client version), passed to `PlayerContext.clientVersion` and
 written as the first record of every trace (record 63), so `PlayerContext.legacyClient()` holds for the whole session

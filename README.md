@@ -59,10 +59,10 @@ If a legit player flags: with `cryon.report` (default: op; give it to trusted te
 | | |
 |---|---|
 | Server | PaperSpigot/Spigot 1.8.8, Java 8 or newer |
-| Clients | 1.8.9 (protocol 47): every check. 1.7.10 through ViaRewind: every check with 1.7.10's rules ([`docs/CLIENT-1.7.md`](docs/CLIENT-1.7.md)). 1.9+ through ViaVersion: kicked by default (`client-version.kick`); let in, they get Reach, Hitbox, Timer, Velocity, KillAura (A, B, I) and AutoClicker with their own version's geometry ([`docs/CLIENT-1.9.md`](docs/CLIENT-1.9.md)) |
+| Clients | 1.8.9 (protocol 47): every check. 1.7.10 through ViaRewind: every check with 1.7.10's rules ([`docs/CLIENT-1.7.md`](docs/CLIENT-1.7.md)). 1.9-1.21 through ViaVersion: the same checks with their own version's rules ([`docs/CLIENT-1.9.md`](docs/CLIENT-1.9.md)). Requires more testing |
 | Dependency | None: [PacketEvents](https://github.com/retrooper/packetevents) 2.14.0 is shaded and relocated into the jar |
 | Proxy (optional) | BungeeCord/Waterfall (Java 8) or Velocity (Java 11+), only for BlinkG |
-| ViaVersion/ViaRewind | On the 1.8.8 server itself, never only on the proxy: with Via on BungeeCord/Velocity every client arrives as 1.8.9, so 1.9+ and 1.7 clients get every 1.8.9 check and `client-version.kick` cannot see them (the plugin warns at startup) |
+| ViaVersion/ViaRewind | Best on the 1.8.8 server itself. With Via only on the proxy, each client's version is known only if the proxy names it (Velocity does: [`docs/checks/client.md`](docs/checks/client.md)) |
 
 ## Download
 
@@ -109,9 +109,9 @@ Requires JDK 17 (bytecode targets Java 8) and network access to Maven Central, `
 1. Keep the defaults: alerts on, auto-ban off. Give staff `cryon.alerts`.
 2. Play normally and watch `/cryon margins`: it shows how close legit players came to each limit. A check that flags a
    player you trust: record `/cryon trace <player>` and report it before you raise its `margin`.
-3. 1.9+ clients are kicked by default, because they slip past most checks. Set `client-version.kick: false` only if
-   you need them. ViaVersion may run on the server or on the proxy: the startup log line `Client versions: ...` says
-   which setup was found (with ViaVersion on the proxy, see [`docs/checks/client.md`](docs/checks/client.md)).
+3. 1.9+ clients may join through ViaVersion; `client-version.kick: true` keeps them out. The startup log line
+   `Client versions: ...` says whether ViaVersion was found on the server or the proxy
+   ([`docs/checks/client.md`](docs/checks/client.md)).
 4. Only then consider `punishment.auto-ban` and per-check `ban-vl`, starting with the exact checks (the ones whose
    document says "Exact"). `/cryon preset ClaudeConfig` writes the strictest margins the corpus allows.
 
@@ -185,7 +185,8 @@ main sections:
 Defaults are as strict as the trace corpus allows with zero legit false positives. A new check only alerts and logs
 until it has been proven on live servers.
 
-Checks raise alerts and write `plugins/Cryon/violations.log`. Confirmed violations cancel hits or set the player
+Checks raise alerts and write `plugins/Cryon/violations.log`; with your own webhook in `alerts.discord-webhook` the flags
+also go to your Discord. Confirmed violations cancel hits or set the player
 back, and with `punishment.auto-ban` on a check's `ban-vl` runs the ban command
 ([`docs/checks/punishment.md`](docs/checks/punishment.md)). Anti-ESP: [`docs/checks/anti-esp.md`](docs/checks/anti-esp.md).
 
