@@ -27,6 +27,18 @@ class KernelHoldSimulationTest {
         return c;
     }
 
+    /** A slow computer in a fight of 105 s: its frames run two to four ticks each, and it is always behind. */
+    private static NetworkSimulation.Config slow(long seed, int ping, boolean v17, int costMs) {
+        NetworkSimulation.Config c = line(seed, ping, v17);
+        c.down.loss = c.up.loss = 0.03;
+        c.fights = new long[][]{{5_000, 110_000}};
+        c.tickCostMs = costMs;
+        c.tickSendShare = 0.9D;
+        c.drawsAfterTicks = true;
+        c.fps = 25;
+        return c;
+    }
+
     private static long failures(NetworkSimulation.Config c) {
         PlayerContext player = new PlayerContext(new UUID(1, 2), "alfa");
         PingSpoofChecks checks = new PingSpoofChecks(CheckConfig::defaults, v -> { });
@@ -36,7 +48,7 @@ class KernelHoldSimulationTest {
     }
 
     @Test
-    void legitClientsOnPoorLinesPass() {
+    void poorLinesAndSlowComputersPass() {
         for (int ping : PINGS) {
             for (boolean v17 : new boolean[]{false, true}) {
                 assertEquals(0, failures(line(1, ping, v17)), ping + " ms, 1.7: " + v17);
@@ -44,15 +56,18 @@ class KernelHoldSimulationTest {
                 lossy.down.loss = lossy.up.loss = 0.04;
                 lossy.fps = 25;
                 assertEquals(0, failures(lossy), "loss, " + ping + " ms, 1.7: " + v17);
+                for (int costMs : new int[]{25, 40, 48}) {
+                    assertEquals(0, failures(slow(1, ping, v17, costMs)), costMs + " ms ticks, " + ping + " ms, 1.7: " + v17);
+                }
             }
         }
     }
 
-    /** 1.7 gathers small packets in its socket, so at a high ping its ticks do not show its clock: nothing is judged. */
+    /** 1.7 gathers small packets in its socket for a round trip, which may hide a hold but never makes one. */
     @Test
     void heldTransactionsFail() {
         for (int ping : PINGS) {
-            for (boolean v17 : ping > 100 ? new boolean[]{false} : new boolean[]{false, true}) {
+            for (boolean v17 : ping > 50 ? new boolean[]{false} : new boolean[]{false, true}) {
                 NetworkSimulation.Config c = line(3, ping, v17);
                 c.cheat = NetworkSimulation.Cheat.BACKTRACK;
                 c.cheatMs = 200;

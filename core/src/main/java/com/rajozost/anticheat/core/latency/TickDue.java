@@ -21,8 +21,10 @@ final class TickDue {
 
     private static final long MS = 1_000_000L;
     private static final long TICK_NANOS = 50L * MS;
-    private static final long WINDOW_NANOS = 1_500L * MS;
-    /** Ticks that show the clock: 2 s. */
+    private static final long WORK_WINDOW_NANOS = 1_500L * MS;
+    /** The clock is read from the last ticks that show it: 1.5 s when all do, longer for a client that falls behind. */
+    private static final int WINDOW_TICKS = 30;
+    /** Nothing is known before this many of them. */
     static final int MIN_TICKS = 40;
     /** Farther behind its clock the client may lose ticks (vanilla: over ten in a frame), and then its clock moves. */
     static final long MAX_BEHIND_NANOS = 250L * MS;
@@ -30,28 +32,26 @@ final class TickDue {
     private static final long MAX_WORK_NANOS = TICK_NANOS;
     static final long MIN_MARGIN_NANOS = 15L * MS;
     static final long MAX_MARGIN_NANOS = 35L * MS;
-    /** 1.7 writes with TCP_NODELAY off: its socket keeps small packets until the ones before them are acknowledged. */
-    static final long MAX_GATHERED_MARGIN_NANOS = 75L * MS;
     /**
      * A line that usually keeps the ticks waiting longer than this (much loss at a high ping, every packet behind a lost
      * one) rarely lets one through in time, so the soonest one shows the clock too late.
      */
     static final long MAX_LATE_NANOS = TICK_NANOS;
+    /** A 1.7 client's socket keeps them waiting itself ({@link SocketAcks}). */
     static final long MAX_GATHERED_LATE_NANOS = 75L * MS;
     private static final double LATE_SHARE = 1.5D;
     private static final double LATE_WEIGHT = 1.0D / 64.0D;
 
     /** Arrival of each tick less the ticks before it: lowest for the one soonest after its turn. */
-    private final MinWindow offsets = new MinWindow(WINDOW_NANOS);
+    private final MinWindow offsets = new MinWindow(WINDOW_TICKS);
     /** From an answer to the next flying packet: at least the work a tick does before it sends one. */
-    private final MinWindow work = new MinWindow(WINDOW_NANOS);
+    private final MinWindow work = new MinWindow(WORK_WINDOW_NANOS);
     private long ticks;
     /** The ticks in {@link #offsets} so far. */
     private int shown;
     private long lastAnswer;
     private boolean answered;
-    /** The last tick: when it came, its offset, and whether an answer came just before it. */
-    private long last;
+    /** The last tick: its offset, and whether an answer came just before it. */
     private long lastOffset;
     private boolean answeredBefore;
     /** How late the ticks usually come, in ns. */
@@ -78,15 +78,13 @@ final class TickDue {
         if (answered) {
             work.add(nanos, nanos - lastAnswer);
             if (answeredBefore) {
-                offsets.add(last, lastOffset);
-                shown++;
+                offsets.add(++shown, lastOffset);
             }
         }
-        last = nanos;
         lastOffset = offset;
         answeredBefore = answered;
         answered = false;
-        long late = Math.max(0L, offset - offsets.min(nanos));
+        long late = Math.max(0L, offset - offsets.min(shown));
         usuallyLate += (Math.min(late, MAX_BEHIND_NANOS) - usuallyLate) * LATE_WEIGHT;
         due = shown < MIN_TICKS || late > MAX_BEHIND_NANOS
                 || usuallyLate > (legacy ? MAX_GATHERED_LATE_NANOS : MAX_LATE_NANOS) ? Stamps.NEVER
@@ -96,8 +94,8 @@ final class TickDue {
     private void restart() {
         ticks = 0;
         shown = 0;
-        offsets.restart(WINDOW_NANOS);
-        work.restart(WINDOW_NANOS);
+        offsets.restart(WINDOW_TICKS);
+        work.restart(WORK_WINDOW_NANOS);
         answered = false;
         answeredBefore = false;
     }
@@ -112,7 +110,6 @@ final class TickDue {
 
     /** How far {@link #dueNanos} may be too late: more for a client whose frames or line keep its ticks waiting. */
     long marginNanos() {
-        return Math.max(MIN_MARGIN_NANOS, Math.min(
-                legacy ? MAX_GATHERED_MARGIN_NANOS : MAX_MARGIN_NANOS, (long) (usuallyLate * LATE_SHARE)));
+        return Math.max(MIN_MARGIN_NANOS, Math.min(MAX_MARGIN_NANOS, (long) (usuallyLate * LATE_SHARE)));
     }
 }

@@ -22,6 +22,8 @@ public final class SocketAcks {
 
     /** Samples remembered: a power of two, over half a second of the densest sampling. */
     private static final int REMEMBERED = 32;
+    /** The longest the server's kernel waits before it acknowledges on its own (Linux). */
+    private static final long DELAYED_ACK_NANOS = 40_000_000L;
 
     /** When the samples that proved more than the one before were read, and the last transaction each covers. */
     private final RecentTimes reads = new RecentTimes(REMEMBERED);
@@ -31,7 +33,10 @@ public final class SocketAcks {
     private long readNanos = Stamps.NEVER;
     private long inOrderSince = Long.MAX_VALUE;
     private long rttNanos = -1L;
+    /** The last bound that was read. */
+    private long roundTrip = -1L;
     private final TickDue ticks = new TickDue();
+    private boolean legacy;
 
     /** See {@link ConnectionEvents#socketSample}. */
     public void onSample(LatencyTracker latency, long readNanos, int peer, long writtenNanos, long inOrderSince,
@@ -40,6 +45,7 @@ public final class SocketAcks {
         this.readNanos = readNanos;
         this.inOrderSince = inOrderSince;
         rttNanos = rttMicros < 0 ? -1L : rttMicros * 1_000L;
+        roundTrip = rttMicros < 0 ? roundTrip : rttNanos;
         if (peer != ConnectionEvents.PEER_PLAYER || writtenNanos == Stamps.NEVER) {
             return;
         }
@@ -69,6 +75,7 @@ public final class SocketAcks {
 
     /** A tick's flying packet arrived: see {@link TickDue#onTick}. */
     public void onTick(long nanos, boolean next, boolean legacy) {
+        this.legacy = legacy;
         ticks.onTick(nanos, next, legacy);
     }
 
@@ -78,19 +85,21 @@ public final class SocketAcks {
      * not known.
      */
     public long unreadNanos(long sequence) {
-        long due = ticks.dueNanos();
-        long had = due == Stamps.NEVER ? Stamps.NEVER : receivedNanos(sequence);
-        return had == Stamps.NEVER ? Stamps.NEVER : due - had;
+        long had = seesHolds() ? receivedNanos(sequence) : Stamps.NEVER;
+        return had == Stamps.NEVER ? Stamps.NEVER : ticks.dueNanos() - had;
     }
 
-    /** How far {@link #unreadNanos} may be too long. */
+    /**
+     * How far {@link #unreadNanos} may be too long. A 1.7 client writes with TCP_NODELAY off (1.8.9 turns it on): its
+     * socket keeps a tick's packets until the ones before them are acknowledged, a round trip and the server's delay.
+     */
     public long marginNanos() {
-        return ticks.marginNanos();
+        return ticks.marginNanos() + (legacy ? roundTrip + DELAYED_ACK_NANOS : 0L);
     }
 
     /** True while an answer that the client holds back would be seen. */
     public boolean seesHolds() {
-        return ofPlayer() && ticks.dueNanos() != Stamps.NEVER;
+        return ofPlayer() && ticks.dueNanos() != Stamps.NEVER && (!legacy || roundTrip >= 0L);
     }
 
     /**
