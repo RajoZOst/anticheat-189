@@ -772,7 +772,7 @@ Where no wall is within 0.06 a pressed key cannot stay near, so those inputs end
 (`MoveLimit.openSides`): a player who walks and stops costs about 3 microseconds a tick.
 
 Measured: ticks with a position judged at 1E-5 on the live server, bots in PvP and walking players, 93 % before and 97 %
-now; 0 failures in 1.9 million ticks of the vanilla client (`VanillaClientTest`, seeds 600-639 and 700-744).
+now; 0 failures in 1.8 million ticks of the vanilla client (`VanillaClientTest`, seeds 600-639 and 700-744).
 
 ### Round 4: the tick after a left-out position (2026-12-23)
 
