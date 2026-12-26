@@ -83,7 +83,7 @@ public final class LagChecks extends CheckFamily implements PlayerContext.TickLi
         overtaken.onAnswer(player, sequence, nanos);
         long floor = player.latency().floorNanos(nanos);
         blinks.onProof(nanos - rttNanos);
-        blinks.onAnswer(nanos, rttNanos);
+        blinks.onAnswer(player, nanos, rttNanos);
         inbound.onFrame(nanos);
         line.onAnswer(nanos, rttNanos);
         stalls.onAnswer(player, nanos, rttNanos, floor);
@@ -150,8 +150,8 @@ public final class LagChecks extends CheckFamily implements PlayerContext.TickLi
 
     /**
      * True if an attack arriving now was held back by the client: no tick for {@value BlinkStalls#HELD_HIT_LEAD_MS} ms
-     * or more while the connection was proven to work, or the burst that ends such a silence. A client that froze sends
-     * no attacks, so only Blink (or the first click after a long freeze) loses a hit. Never a flag on its own.
+     * or more while the connection was proven to work, or the burst that ends such a silence. A client that froze answers
+     * and attacks in one frame, so it keeps its first click. Never a flag on its own.
      */
     public boolean heldHit(PlayerContext player, long nanos) {
         return blinks.heldHit(player, nanos);

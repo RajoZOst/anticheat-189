@@ -932,8 +932,12 @@ legit player can freeze for seconds (dragging the window on Windows, a GC pause)
 blink that BlinkB fails is not also judged by BlinkA.
 
 **Hit cancelling (no flag).** With `mitigation.cancel-impossible-hits` on, an attack is dropped when it arrives after
-150 ms of proven silence or in the burst that ends it: the client held it back. A frozen game sends no attacks, so a
-legit player loses at most the first click after a long freeze.
+150 ms of proven silence or in the burst that ends it: the client held it back. A frozen game answers every transaction
+that waited at the start of a frame and attacks in the same frame, so from 2026-12-26 the hit is dropped only when the
+game had already answered one sent 150 ms into the silence at least 100 ms before, or still owes the answer to one sent
+before the keep-alive that proves the line. Until then a legit player could lose the first hit after a freeze: 284 of 800
+simulated 1.8.9 players (packet fuzzer), and 6 of 18 legit 1.21.4 bots on a real server. Now 0 of 1,600 on 1.8.9 and 0 of
+1,600 on the other versions.
 
 **Blink setback (2026-11-17).** With `mitigation.blink-setback` on (default; menu: Indstillinger, "Teleport tilbage
 ved Blink"), every BlinkB, D, E or F failure (`mitigate: true`) teleports the player back to where it stood

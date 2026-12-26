@@ -511,10 +511,7 @@ class PacketFuzzTest {
 
                         @Override
                         public void refusedHits(int atArrival, int lagged, int held, long walls) {
-                            // A client that ends every tick with a packet may lose its first click after a freeze
-                            // (LagChecks.heldHit).
-                            boolean idles = Protocols.skipsTicks(client.protocol, client.tickEnd);
-                            if (atArrival + lagged + walls + (idles ? held : 0) > 0) {
+                            if (atArrival + lagged + walls + held > 0) {
                                 run.refusedHits = atArrival + " at arrival, " + lagged + " lagged, " + held + " held back, "
                                         + walls + " through walls";
                             }

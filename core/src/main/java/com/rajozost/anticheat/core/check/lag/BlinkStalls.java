@@ -43,8 +43,14 @@ final class BlinkStalls {
     static final long PROOF_TICK_NANOS = 40_000_000L;
     static final int LONG_SILENCE_MS = 2000;
     static final int LONG_SILENCE_ANSWERS = 8;
-    /** Attacks arriving after this much proven silence, or in the burst after it, were held back (hit cancelling). */
+    /**
+     * Attacks after this much proven silence, or in the burst after it, were held back (hit cancelling), unless the
+     * client froze: it answers every transaction that waited at the start of a frame and attacks in the same frame. So
+     * the game answered one sent this long into the silence {@link #HELD_HIT_ANSWER_MS} before the attack, or its answer
+     * to one sent before the proof is still held back with the ticks.
+     */
     static final int HELD_HIT_LEAD_MS = 150;
+    static final int HELD_HIT_ANSWER_MS = 100;
     /**
      * A client that skips idle ticks writes none while it stands still, but its position at least every 20th
      * ({@code LocalPlayer.sendPosition}'s reminder): only a silence longer than that is one.
@@ -64,6 +70,10 @@ final class BlinkStalls {
     private long proofSent = -1;
     /** The game itself answered a transaction in the current silence. */
     private boolean gameAnswered;
+    /** When the first answer came that proves the game runs in the current silence ({@link #HELD_HIT_LEAD_MS}), or -1. */
+    private long runsSince = -1;
+    /** The ticks arriving now are the burst after such a silence. */
+    private boolean heldBurst;
 
     /** {@code proven}: BlinkB. {@code longSilence}: BlinkE. */
     BlinkStalls(SubCheck proven, SubCheck longSilence, LagLine line, EqualStalls equal, BlinkSeries series) {
@@ -94,6 +104,8 @@ final class BlinkStalls {
             stall.paused = player.latency().serverPausedNanos(stall.start, stall.end);
             judge(player);
         }
+        heldBurst = heldBurst && gap <= BURST_NANOS || heldNow(player, nanos);
+        runsSince = -1;
         if (line.lastFlying >= 0 && (gap >= EqualStalls.MIN_STALL_MS * MS
                 || gap >= PROVEN_MIN_STALL_MS * MS && proofSent >= 0)) {
             reading = true;
@@ -108,8 +120,11 @@ final class BlinkStalls {
      * place in the burst says when the client handled it: after the last tick of the burst so far. Without the hold that
      * tick would have arrived one round trip after the transaction was sent, less up to one tick.
      */
-    void onAnswer(long nanos, long rttNanos) {
+    void onAnswer(PlayerContext player, long nanos, long rttNanos) {
         long sent = nanos - rttNanos;
+        if (runsSince < 0 && silent(player, sent)) {
+            runsSince = nanos;
+        }
         // A hold starts before the next tick is due, so it lets no answer to a transaction sent after that pass.
         gameAnswered |= line.lastFlying >= 0 && sent - line.lastFlying >= TICK_NANOS;
         if (!reading || nanos - line.lastFlying > BURST_NANOS || sent - stall.start < 0 || sent - stall.end > 0) {
@@ -125,13 +140,19 @@ final class BlinkStalls {
 
     /** See {@link LagChecks#heldHit}. */
     boolean heldHit(PlayerContext player, long nanos) {
-        if (line.lastFlying < 0) {
-            return false;
-        }
-        long lead = (HELD_HIT_LEAD_MS + (player.skipsTicks() ? IDLE_SPAN_MS : 0)) * MS;
-        return proofSent >= 0 && proofSent - line.lastFlying >= lead
-                || reading && stall.proofSent - stall.start >= lead
-                && nanos - line.lastFlying <= BURST_NANOS;
+        return heldNow(player, nanos) || heldBurst && nanos - line.lastFlying <= BURST_NANOS;
+    }
+
+    private boolean heldNow(PlayerContext player, long nanos) {
+        return runsSince >= 0 && nanos - runsSince >= HELD_HIT_ANSWER_MS * MS
+                || proofSent >= 0 && silent(player, proofSent)
+                && player.latency().sequenceSentBy(proofSent - 1L) > player.latency().ackedSequence();
+    }
+
+    /** What was sent at {@code sent} reached a client whose last tick was long over. */
+    private boolean silent(PlayerContext player, long sent) {
+        return line.lastFlying >= 0
+                && sent - line.lastFlying >= (HELD_HIT_LEAD_MS + (player.skipsTicks() ? IDLE_SPAN_MS : 0)) * MS;
     }
 
     /** The burst after a long stall has been read. One stall gives one failure of B, E and F at most. */
